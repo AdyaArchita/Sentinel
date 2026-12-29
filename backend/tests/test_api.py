@@ -1,0 +1,63 @@
+"""API integration tests for Sentinel (replay, dismiss FP, approve containment, report, summary)."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from backend.app.main import app, state
+
+
+def test_full_api_flow_end_to_end() -> None:
+    client = TestClient(app)
+
+    # Reset cleanly
+    r = client.post("/api/replay/reset")
+    assert r.status_code == 200
+    assert r.json()["incident"]["compromised_hosts"] == []
+
+    # Step through full scenario deterministically
+    while state.step_one():
+        pass
+
+    snap = client.get("/api/snapshot").json()
+    inc = snap["incident"]
+    assert set(inc["compromised_hosts"]) == {"ws-03", "file-srv"}
+    assert inc["hops_to_crown_jewel"] == 1
+    assert inc["crown_jewel_reachable"] is True
+
+    # Nightly backup is standalone and NOT in attack stages
+    backup = next(a for a in snap["alerts"] if a["src_host"] == "backup-srv")
+    assert backup["alert_id"] in inc["standalone_alert_ids"]
+    assert backup["alert_id"] not in inc["active_alert_ids"]
+
+    # Dismiss backup as false positive
+    r_fp = client.post(f"/api/alerts/{backup['alert_id']}/dismiss")
+    assert r_fp.status_code == 200
+    assert backup["alert_id"] in r_fp.json()["incident"]["dismissed_alert_ids"]
+
+    # Approve recommended containment option -> crown jewel MUST become unreachable
+    rec = next(o for o in r_fp.json()["incident"]["containment_options"] if o["recommended"])
+    r_app = client.post(f"/api/containment/{rec['option_id']}/approve")
+    assert r_app.status_code == 200
+    inc_after = r_app.json()["incident"]
+    assert inc_after["crown_jewel_reachable"] is False
+    assert inc_after["status"] == "contained"
+
+    # Generate summary (template fallback works offline)
+    r_sum = client.post("/api/summary")
+    assert r_sum.status_code == 200
+    assert r_sum.json()["source"] in ("llm", "template_fallback")
+    assert len(r_sum.json()["summary"]) > 20
+
+    # Download Markdown report
+    r_md = client.get("/api/report.md")
+    assert r_md.status_code == 200
+    assert "Sentinel Incident Report" in r_md.text
+    assert "Dismissed False Positives" in r_md.text
+
+    # Reset back to idle so state stays clean
+    client.post("/api/replay/reset")
