@@ -1,0 +1,198 @@
+import { useState } from 'react';
+import { BellOff, CheckCircle2, ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
+import type { Alert, SnapshotResponse } from '../types/sentinel';
+
+interface IncidentTimelineProps {
+  snapshot: SnapshotResponse | null;
+  summarySource: string | null;
+  onDismiss: (alertId: string) => void;
+  onGenerateSummary: () => void;
+}
+
+function AlertRow({
+  alert,
+  onDismiss,
+  standalone = false,
+}: {
+  alert: Alert;
+  onDismiss: (id: string) => void;
+  standalone?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const dismissed = alert.status === 'false_positive';
+
+  return (
+    <div
+      className={`rounded-lg border p-2.5 text-xs transition ${
+        dismissed
+          ? 'bg-slate-900/40 border-slate-800 opacity-55'
+          : standalone
+            ? 'bg-amber-950/20 border-amber-500/35'
+            : 'bg-slate-900/90 border-slate-700/80'
+      }`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <button
+          onClick={() => setOpen((v) => !v)}
+          className="text-left flex items-start gap-1.5 flex-1 min-w-0"
+        >
+          {open ? (
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
+          ) : (
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
+          )}
+          <div className="min-w-0">
+            <div className="font-semibold text-slate-100 leading-snug">{alert.title}</div>
+            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+              <span
+                className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                  alert.layer === 'ml'
+                    ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/30'
+                    : 'bg-indigo-500/20 text-indigo-200 border border-indigo-500/30'
+                }`}
+              >
+                {alert.layer === 'ml' ? 'ML' : 'RULE'}
+              </span>
+              {alert.mitre_id && (
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-rose-500/20 text-rose-200 border border-rose-500/30">
+                  {alert.mitre_id}
+                </span>
+              )}
+              <span className="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300">
+                {alert.data_origin}
+              </span>
+              <span className="text-[10px] text-slate-400 font-mono">
+                {alert.confidence !== null ? `${Math.round(alert.confidence * 100)}%` : 'evidence-only'}
+              </span>
+            </div>
+          </div>
+        </button>
+
+        {!dismissed ? (
+          <button
+            onClick={() => onDismiss(alert.alert_id)}
+            title="Mark as false positive"
+            className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] bg-slate-800 hover:bg-amber-900/60 border border-slate-700 hover:border-amber-500/50 text-slate-300 hover:text-amber-100 transition"
+          >
+            <BellOff className="w-3 h-3" /> FP
+          </button>
+        ) : (
+          <span className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] text-emerald-300">
+            <CheckCircle2 className="w-3 h-3" /> Dismissed
+          </span>
+        )}
+      </div>
+
+      {open && (
+        <div className="mt-2 pt-2 border-t border-slate-800 space-y-1.5 text-[11px] text-slate-300 pl-5">
+          <p>{alert.explanation}</p>
+          {alert.shap_features.length > 0 && (
+            <div className="bg-slate-950/70 rounded p-2 border border-cyan-900/60 space-y-1">
+              <div className="text-[10px] font-semibold uppercase text-cyan-300">Top SHAP Drivers</div>
+              {alert.shap_features.map((sf, idx) => (
+                <div key={idx} className="text-[10px] text-slate-300">
+                  • {sf.plain_english}
+                </div>
+              ))}
+            </div>
+          )}
+          <pre className="bg-slate-950/80 p-2 rounded text-[10px] text-slate-400 overflow-x-auto">
+            {JSON.stringify(alert.raw_evidence, null, 2)}
+          </pre>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function IncidentTimeline({
+  snapshot,
+  summarySource,
+  onDismiss,
+  onGenerateSummary,
+}: IncidentTimelineProps) {
+  const inc = snapshot?.incident;
+  const alertMap = new Map<string, Alert>((snapshot?.alerts ?? []).map((a) => [a.alert_id, a]));
+
+  const chainAlerts = (inc?.active_alert_ids ?? [])
+    .map((id) => alertMap.get(id))
+    .filter((a): a is Alert => Boolean(a));
+
+  const standaloneAlerts = (inc?.standalone_alert_ids ?? [])
+    .map((id) => alertMap.get(id))
+    .filter((a): a is Alert => Boolean(a));
+
+  const dismissedAlerts = (inc?.dismissed_alert_ids ?? [])
+    .map((id) => alertMap.get(id))
+    .filter((a): a is Alert => Boolean(a));
+
+  return (
+    <aside className="w-[360px] shrink-0 border-l border-slate-800 bg-slate-950 flex flex-col h-full overflow-hidden">
+      <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200">
+            Incident Timeline
+          </h2>
+          <p className="text-[11px] text-slate-400">
+            {chainAlerts.length} linked stage(s) · {standaloneAlerts.length} standalone
+          </p>
+        </div>
+        <button
+          onClick={onGenerateSummary}
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-cyan-200"
+        >
+          <Sparkles className="w-3 h-3" /> Summary
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-3 space-y-4">
+        {inc?.summary && (
+          <div className="rounded-lg border border-cyan-500/30 bg-cyan-950/20 p-2.5 text-[11px] text-cyan-100 leading-relaxed">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-cyan-300 mb-1">
+              Summary ({summarySource ?? 'evidence-grounded'})
+            </div>
+            {inc.summary}
+          </div>
+        )}
+
+        {/* Linked Attack Chain */}
+        <section className="space-y-2">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Ordered Attack Chain
+          </div>
+          {chainAlerts.length === 0 ? (
+            <div className="text-xs text-slate-500 italic py-3">
+              No linked attack stages yet.
+            </div>
+          ) : (
+            chainAlerts.map((a) => <AlertRow key={a.alert_id} alert={a} onDismiss={onDismiss} />)
+          )}
+        </section>
+
+        {/* Standalone Alerts (e.g., Nightly Backup) */}
+        {standaloneAlerts.length > 0 && (
+          <section className="space-y-2 pt-2 border-t border-slate-800">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+              Standalone Alerts (Not in Attack Chain)
+            </div>
+            {standaloneAlerts.map((a) => (
+              <AlertRow key={a.alert_id} alert={a} onDismiss={onDismiss} standalone />
+            ))}
+          </section>
+        )}
+
+        {/* Dismissed False Positives */}
+        {dismissedAlerts.length > 0 && (
+          <section className="space-y-2 pt-2 border-t border-slate-800">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              Dismissed False Positives ({dismissedAlerts.length})
+            </div>
+            {dismissedAlerts.map((a) => (
+              <AlertRow key={a.alert_id} alert={a} onDismiss={onDismiss} />
+            ))}
+          </section>
+        )}
+      </div>
+    </aside>
+  );
+}
