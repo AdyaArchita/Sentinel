@@ -3,8 +3,20 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from .models import Alert, Incident
+from .models import Alert, ContainmentTarget, Incident
 from .topology import Topology
+
+
+def _format_action(act: ContainmentTarget) -> str:
+    if act.action_type == "block_connection":
+        if act.port is not None:
+            return f"Block TCP/{act.port}: {act.src} → {act.dst}"
+        return f"Block connection: {act.src} → {act.dst}"
+    if act.action_type == "isolate_host":
+        return f"Isolate host: {act.host}"
+    if act.action_type == "lock_account":
+        return f"Lock account: {act.username}"
+    return str(act.action_type)
 
 
 def _service_broken(g, svc: dict) -> bool:
@@ -120,7 +132,7 @@ def render_markdown_report(incident: Incident, alerts: list[Alert], topo: Topolo
             ]
         )
         for act in incident.applied_actions:
-            lines.append(f"- `{act.model_dump(exclude_none=True)}`")
+            lines.append(f"- {_format_action(act)}")
         lines.append("")
 
     return "\n".join(lines)

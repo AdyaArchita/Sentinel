@@ -65,6 +65,9 @@ def test_full_api_flow_end_to_end() -> None:
     assert "Combined Reachable Asset Value Reduced**: 25.0%" in r_md.text
     assert "Combined Disruption**: 15.6" in r_md.text
     assert "Reachable Assets After Applied Set**: 10/15" in r_md.text
+    assert "Block TCP/5432: file-srv → student-db" in r_md.text
+    assert "Block TCP/5432: admin-pc → student-db" in r_md.text
+    assert "'action_type'" not in r_md.text
     assert "Dismissed False Positives" in r_md.text
 
     # Reset clears applied actions and restores the original containment options
@@ -78,3 +81,36 @@ def test_full_api_flow_end_to_end() -> None:
 
     # Leave state clean
     client.post("/api/replay/reset")
+
+
+def test_report_formats_all_applied_action_types_readably() -> None:
+    from backend.app.models import ContainmentTarget, Incident
+    from backend.app.report import render_markdown_report
+
+    inc = Incident(
+        incident_id="inc-fmt",
+        title="Format Test",
+        status="contained",
+        crown_jewel="student-db",
+        compromised_hosts=["ws-03", "file-srv"],
+        hops_to_crown_jewel=None,
+        crown_jewel_reachable=False,
+        status_sentence="Database contained",
+        active_alert_ids=[],
+        dismissed_alert_ids=[],
+        standalone_alert_ids=[],
+        stages=[],
+        graph_edges=[],
+        containment_options=[],
+        applied_actions=[
+            ContainmentTarget(action_type="block_connection", src="file-srv", dst="student-db", port=5432),
+            ContainmentTarget(action_type="isolate_host", host="ws-03"),
+            ContainmentTarget(action_type="lock_account", username="lab_admin"),
+        ],
+        summary=None,
+    )
+    md = render_markdown_report(inc, [])
+    assert "- Block TCP/5432: file-srv → student-db" in md
+    assert "- Isolate host: ws-03" in md
+    assert "- Lock account: lab_admin" in md
+    assert "'action_type'" not in md
