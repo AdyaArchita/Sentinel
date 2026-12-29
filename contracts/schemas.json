@@ -1,0 +1,26 @@
+{
+  "version": "1.0.0",
+  "description": "Shared contracts for Sentinel (Flow, AuthEvent, Alert, Incident, ContainmentOption).",
+  "models": {
+    "Flow": {
+      "required": ["flow_id", "sim_time_sec", "phase", "src_host", "dst_host", "dst_port", "protocol", "bytes_out", "bytes_in", "packets", "duration_ms", "data_origin", "features"],
+      "notes": "No label_hint, no auth_result, no user. features holds only non-identifying numeric CIC-IDS2017 columns."
+    },
+    "AuthEvent": {
+      "required": ["event_id", "sim_time_sec", "phase", "src_host", "dst_host", "service", "username", "auth_result", "data_origin"],
+      "notes": "Separate log stream for authentication attempts."
+    },
+    "Alert": {
+      "required": ["alert_id", "event_ids", "sim_time_sec", "layer", "detector", "severity", "confidence", "title", "src_host", "dst_host", "username", "mitre_id", "mitre_name", "data_origin", "explanation", "shap_features", "raw_evidence", "status"],
+      "notes": "confidence is null for layer=='rule'. status is 'active' or 'false_positive'."
+    },
+    "Incident": {
+      "required": ["incident_id", "title", "status", "crown_jewel", "compromised_hosts", "hops_to_crown_jewel", "crown_jewel_reachable", "status_sentence", "active_alert_ids", "dismissed_alert_ids", "standalone_alert_ids", "stages", "graph_edges", "containment_options", "applied_actions", "summary"],
+      "notes": "Unlinked benign bursts (e.g. nightly backup) stay in standalone_alert_ids, never in stages."
+    },
+    "ContainmentOption": {
+      "required": ["option_id", "label", "action_type", "targets", "is_combination", "crown_jewel_reachable_after", "assets_still_reachable", "total_assets", "broken_services", "disruption_score", "risk_removed_pct", "recommended", "recommendation_reason", "applied"],
+      "notes": "Computed from full topology reachability over EVERY compromised host and exact edge requires_account metadata."
+    }
+  }
+}
