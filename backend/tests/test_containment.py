@@ -69,3 +69,57 @@ def test_hops_to_crown_jewel_is_shortest_across_all_compromised_hosts() -> None:
     hops, src = topo.shortest_hops_to_crown_jewel(topo.base_graph, ["ws-03", "file-srv"])
     assert hops == 1
     assert src == "file-srv"
+
+
+def test_approving_non_protective_action_changes_later_scores_and_excludes_from_candidates() -> None:
+    topo = Topology.load()
+    compromised = ["ws-03", "file-srv"]
+
+    # Baseline before any action
+    initial = plan_containment(topo, compromised, applied_actions=[])
+    initial_svc_backup = next(o for o in initial if o.option_id == "opt-lock-svc_backup")
+    # Initially, svc_backup breaks Nightly DB Export Job (crit 2) + Backup Rsync (2) + DB Backup (3) = 7
+    assert initial_svc_backup.disruption_score == round(100.0 * 7 / topo.total_service_criticality, 1)
+
+    # Approve non-protective action: Block file-srv -> student-db (TCP/5432)
+    applied = [ContainmentTarget(action_type="block_connection", src="file-srv", dst="student-db", port=5432)]
+    after = plan_containment(topo, compromised, applied_actions=applied)
+
+    # 1. Applied action stays visible as applied=True
+    applied_card = next(o for o in after if o.option_id == "opt-block-file-srv-student-db-5432")
+    assert applied_card.applied is True
+    assert applied_card.recommended is False
+
+    # 2. Applied action is NEVER offered inside any new candidate or combination
+    for o in after:
+        if not o.applied:
+            for t in o.targets:
+                assert not (t.action_type == "block_connection" and t.src == "file-srv" and t.dst == "student-db")
+
+    # 3. Nightly DB Export Job is already broken, so lock_account svc_backup MUST NOT count it again
+    after_svc_backup = next(o for o in after if o.option_id == "opt-lock-svc_backup")
+    assert after_svc_backup.disruption_score < initial_svc_backup.disruption_score
+    assert all(bs.service != "Nightly DB Export Job" for bs in after_svc_backup.broken_services)
+
+    # 4. Now a single action (Block admin-pc -> student-db:5432) suffices and is recommended!
+    rec = next((o for o in after if o.recommended), None)
+    assert rec is not None
+    assert rec.option_id == "opt-block-admin-pc-student-db-5432"
+    assert rec.is_combination is False
+    assert "lowest disruption among the options evaluated" in rec.recommendation_reason.lower()
+
+
+def test_approving_protective_combination_leaves_no_new_recommendation() -> None:
+    topo = Topology.load()
+    compromised = ["ws-03", "file-srv"]
+
+    initial = plan_containment(topo, compromised)
+    rec = next(o for o in initial if o.recommended)
+    assert rec.is_combination is True
+
+    after = plan_containment(topo, compromised, applied_actions=rec.targets)
+    assert all(not o.recommended for o in after)
+    assert all(o.applied for o in after)
+    assert len(after) == len(rec.targets)
+    assert all("protected" in o.recommendation_reason.lower() for o in after)
+

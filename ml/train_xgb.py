@@ -50,6 +50,7 @@ def load_and_clean() -> tuple[pd.DataFrame, list[str]]:
     for path in csv_files:
         print(f"Loading {path.name}...")
         df = pd.read_csv(path, low_memory=False)
+        raw_rows = len(df)
         if feature_cols is None:
             feature_cols = [c for c in df.columns if c not in EXCLUDE_COLS]
         # Treat all 'Attempted' labels as BENIGN
@@ -61,12 +62,19 @@ def load_and_clean() -> tuple[pd.DataFrame, list[str]]:
         df = df[keep].copy()
         df["Timestamp"] = pd.to_datetime(df["Timestamp"], errors="coerce")
         df = df.dropna(subset=["Timestamp"])
+        lost_ts = raw_rows - len(df)
         # Convert features to numeric float32, sanitize inf/nan
         for c in feature_cols:
             df[c] = pd.to_numeric(df[c], errors="coerce").astype(np.float32)
         df[feature_cols] = df[feature_cols].replace([np.inf, -np.inf], np.nan).fillna(0.0)
         # Drop exact feature duplicates within day
+        before_dedup = len(df)
         df = df.drop_duplicates(subset=feature_cols + ["Label"])
+        lost_dedup = before_dedup - len(df)
+        print(
+            f"  {path.name}: raw={raw_rows:,} | lost_timestamp={lost_ts:,} | "
+            f"lost_dedup={lost_dedup:,} | remaining={len(df):,}"
+        )
         df = df.sort_values("Timestamp")
 
         # Subsample BENIGN uniformly along time so laptop RAM/CPU stays healthy
@@ -185,11 +193,16 @@ def main() -> None:
         if supp[i] > 0 and r[i] < 0.50:
             known_misses.append({"class": lbl, "support": int(supp[i]), "recall": round(float(r[i]), 4)})
 
-    # Overall binary attack vs benign FPR
+    # Overall binary attack vs benign FPR and attack miss rate (attack predicted as BENIGN)
     benign_id = label_to_id["BENIGN"]
     actual_benign = y_test == benign_id
     pred_attack = y_pred != benign_id
+    actual_attack = y_test != benign_id
+    pred_benign = y_pred == benign_id
     overall_fpr = round(float(np.sum(actual_benign & pred_attack) / max(1, np.sum(actual_benign))), 6)
+    overall_attack_miss_rate = round(
+        float(np.sum(actual_attack & pred_benign) / max(1, np.sum(actual_attack))), 6
+    )
 
     # Save artifacts
     model.save_model(str(ARTIFACTS_DIR / "xgb_model.json"))
@@ -217,6 +230,7 @@ def main() -> None:
         "val_rows": int(len(val_df)),
         "test_rows": int(len(test_df)),
         "overall_benign_fpr": overall_fpr,
+        "overall_attack_miss_rate": overall_attack_miss_rate,
         "per_class": per_class,
         "known_misses": known_misses,
         "training_seconds": round(time.time() - t0, 1),
@@ -224,7 +238,10 @@ def main() -> None:
     with (ARTIFACTS_DIR / "eval_report.json").open("w", encoding="utf-8") as fh:
         json.dump(report, fh, indent=2)
 
-    print(f"\nDone in {report['training_seconds']}s | overall benign FPR={overall_fpr:.4%}")
+    print(
+        f"\nDone in {report['training_seconds']}s | overall benign FPR={overall_fpr:.4%} | "
+        f"overall attack miss rate={overall_attack_miss_rate:.4%}"
+    )
     print(f"Known misses (recall < 0.50): {known_misses}")
     for row in per_class:
         print(f"  {row['class']:<28s} sup={row['support']:5d} P={row['precision']:.3f} R={row['recall']:.3f} F1={row['f1']:.3f} FPR={row['fpr']:.4f}")

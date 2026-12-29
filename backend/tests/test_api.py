@@ -40,12 +40,15 @@ def test_full_api_flow_end_to_end() -> None:
     assert backup["alert_id"] in r_fp.json()["incident"]["dismissed_alert_ids"]
 
     # Approve recommended containment option -> crown jewel MUST become unreachable
+    initial_opts = [(o["option_id"], o["disruption_score"], o["risk_removed_pct"], o["recommended"]) for o in r_fp.json()["incident"]["containment_options"]]
     rec = next(o for o in r_fp.json()["incident"]["containment_options"] if o["recommended"])
     r_app = client.post(f"/api/containment/{rec['option_id']}/approve")
     assert r_app.status_code == 200
     inc_after = r_app.json()["incident"]
     assert inc_after["crown_jewel_reachable"] is False
     assert inc_after["status"] == "contained"
+    assert all(not o["recommended"] for o in inc_after["containment_options"])
+    assert all(o["applied"] for o in inc_after["containment_options"])
 
     # Generate summary (template fallback works offline)
     r_sum = client.post("/api/summary")
@@ -57,7 +60,17 @@ def test_full_api_flow_end_to_end() -> None:
     r_md = client.get("/api/report.md")
     assert r_md.status_code == 200
     assert "Sentinel Incident Report" in r_md.text
+    assert "Reachable Asset Value Reduced" in r_md.text
     assert "Dismissed False Positives" in r_md.text
 
-    # Reset back to idle so state stays clean
+    # Reset clears applied actions and restores the original containment options
+    r_reset = client.post("/api/replay/reset")
+    assert r_reset.status_code == 200
+    assert r_reset.json()["incident"]["applied_actions"] == []
+    while state.step_one():
+        pass
+    restored_opts = [(o["option_id"], o["disruption_score"], o["risk_removed_pct"], o["recommended"]) for o in client.get("/api/snapshot").json()["incident"]["containment_options"]]
+    assert restored_opts == initial_opts
+
+    # Leave state clean
     client.post("/api/replay/reset")

@@ -24,10 +24,15 @@ def build_template_summary(incident: Incident, alerts: list[Alert]) -> str:
     comp = ", ".join(incident.compromised_hosts) or "none confirmed"
     rec = next((o for o in incident.containment_options if o.recommended), None)
     rec_text = (
-        f"Recommended action: {rec.label} (disruption {rec.disruption_score}, "
-        f"risk removed {rec.risk_removed_pct}%, cuts every path to {incident.crown_jewel})."
+        f"Recommended action (lowest disruption among the options evaluated): {rec.label} "
+        f"(disruption {rec.disruption_score}, reachable asset value reduced {rec.risk_removed_pct}%, "
+        f"cuts every path to {incident.crown_jewel})."
         if rec
-        else "No containment recommendation needed."
+        else (
+            f"{incident.crown_jewel} is already protected: no further containment recommended."
+            if incident.compromised_hosts and not incident.crown_jewel_reachable
+            else "No containment recommendation needed."
+        )
     )
     return (
         f"Incident {incident.incident_id} ({incident.status}): {len(incident.stages)} linked stage(s) "

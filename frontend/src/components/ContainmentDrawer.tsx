@@ -15,7 +15,7 @@ export function ContainmentDrawer({ snapshot, onApprove }: ContainmentDrawerProp
       <div className="px-4 py-2 border-b border-slate-800 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-            Containment Planner — Risk Removed vs Work Disrupted
+            Containment Planner — Reachable Asset Value Reduced vs Work Disrupted
           </h2>
           {inc && inc.compromised_hosts.length > 0 && (
             <span className="text-[11px] text-slate-400">
@@ -90,7 +90,7 @@ export function ContainmentDrawer({ snapshot, onApprove }: ContainmentDrawerProp
 
                   <div className="grid grid-cols-2 gap-1.5 text-[11px] pt-1">
                     <div className="bg-slate-950/70 rounded px-2 py-1 border border-slate-800">
-                      <div className="text-[9px] text-slate-400 uppercase">Risk removed</div>
+                      <div className="text-[9px] text-slate-400 uppercase leading-tight">Reachable asset value reduced</div>
                       <div className="font-bold text-cyan-300">{opt.risk_removed_pct.toFixed(1)}%</div>
                     </div>
                     <div className="bg-slate-950/70 rounded px-2 py-1 border border-slate-800">
@@ -105,6 +105,11 @@ export function ContainmentDrawer({ snapshot, onApprove }: ContainmentDrawerProp
                       ? opt.broken_services.map((s) => s.service).join(', ')
                       : 'None'}
                   </div>
+                  {opt.recommendation_reason && (opt.recommended || opt.applied) && (
+                    <div className="text-[10px] text-emerald-300/90 leading-tight line-clamp-2">
+                      {opt.recommendation_reason}
+                    </div>
+                  )}
                 </div>
 
                 <button

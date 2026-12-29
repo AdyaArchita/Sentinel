@@ -217,6 +217,8 @@ async def approve_containment(option_id: str) -> SnapshotResponse:
     opt = next((o for o in state.incident.containment_options if o.option_id == option_id), None)
     if opt is None:
         raise HTTPException(status_code=404, detail=f"Option {option_id} not found")
+    if opt.applied:
+        return state.snapshot()
     state.applied_actions.extend(opt.targets)
     state.db.log_decision(
         "approve_containment",

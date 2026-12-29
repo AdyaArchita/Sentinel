@@ -19,6 +19,7 @@
   "val_rows": 59819,
   "test_rows": 59825,
   "overall_benign_fpr": 0.005311,
+  "overall_attack_miss_rate": 0.018145,
   "per_class": [
     {
       "class": "BENIGN",
@@ -209,5 +210,5 @@
       "recall": 0.0
     }
   ],
-  "training_seconds": 209.6
+  "training_seconds": 194.1
 }

@@ -56,7 +56,7 @@ def render_markdown_report(incident: Incident, alerts: list[Alert]) -> str:
     if not incident.containment_options:
         lines.append("_No containment options required._")
     else:
-        lines.append("| Option | Type | DB Reachable After | Reachable Assets | Risk Removed | Disruption | Recommended |")
+        lines.append("| Option | Type | DB Reachable After | Reachable Assets | Reachable Asset Value Reduced | Disruption | Recommended |")
         lines.append("| :--- | :--- | :---: | :---: | :---: | :---: | :---: |")
         for o in incident.containment_options:
             lines.append(
