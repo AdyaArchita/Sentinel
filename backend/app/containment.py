@@ -65,10 +65,17 @@ def _evaluate_targets(
     value_before = max(1, topo.value_of(reached_before))
 
     if is_applied_record:
-        # Already applied: report its current-state view without re-charging its own disruption.
-        g_after = g_before
+        # Compare against the graph WITHOUT this action (not g_before == g_after, which forces 0.0%).
+        cand_keys = {_target_key(t) for t in candidate_targets}
+        prior_actions = [a for a in applied_actions if _target_key(a) not in cand_keys]
+        g_prior = topo.apply_actions(prior_actions)
+        reached_before = topo.reachable_from(g_prior, compromised_hosts)
+        value_before = max(1, topo.value_of(reached_before))
+        g_after = topo.apply_actions(applied_actions)
+        g_charge_base = g_prior
     else:
         g_after = topo.apply_actions(applied_actions + candidate_targets)
+        g_charge_base = g_before
 
     reached_after = topo.reachable_from(g_after, compromised_hosts)
     value_after = topo.value_of(reached_after)
@@ -79,22 +86,12 @@ def _evaluate_targets(
     broken: list[BrokenService] = []
     broken_crit = 0
     for svc in topo.services:
-        already_broken = _service_is_broken(g_before, svc)
-        if is_applied_record:
-            # Show services that this individual target itself breaks on the base graph.
-            g_single = topo.apply_actions(candidate_targets)
-            if _service_is_broken(g_single, svc):
-                broken.append(
-                    BrokenService(service=svc["name"], host=svc["host"], criticality=svc["criticality"])
-                )
-                broken_crit += svc["criticality"]
-        else:
-            # Only charge disruption for services NOT already broken in the current state.
-            if not already_broken and _service_is_broken(g_after, svc):
-                broken.append(
-                    BrokenService(service=svc["name"], host=svc["host"], criticality=svc["criticality"])
-                )
-                broken_crit += svc["criticality"]
+        already_broken = _service_is_broken(g_charge_base, svc)
+        if not already_broken and _service_is_broken(g_after, svc):
+            broken.append(
+                BrokenService(service=svc["name"], host=svc["host"], criticality=svc["criticality"])
+            )
+            broken_crit += svc["criticality"]
 
     total_crit = max(1, topo.total_service_criticality)
     disruption = round(100.0 * broken_crit / total_crit, 1)

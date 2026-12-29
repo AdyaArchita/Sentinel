@@ -88,25 +88,29 @@ export function ContainmentDrawer({ snapshot, onApprove }: ContainmentDrawerProp
                     {opt.label}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-1.5 text-[11px] pt-1">
-                    <div className="bg-slate-950/70 rounded px-2 py-1 border border-slate-800">
-                      <div className="text-[9px] text-slate-400 uppercase leading-tight">Reachable asset value reduced</div>
-                      <div className="font-bold text-cyan-300">{opt.risk_removed_pct.toFixed(1)}%</div>
-                    </div>
-                    <div className="bg-slate-950/70 rounded px-2 py-1 border border-slate-800">
-                      <div className="text-[9px] text-slate-400 uppercase">Disruption</div>
-                      <div className="font-bold text-amber-300">{opt.disruption_score.toFixed(1)}</div>
-                    </div>
-                  </div>
+                  {!opt.applied && (
+                    <>
+                      <div className="grid grid-cols-2 gap-1.5 text-[11px] pt-1">
+                        <div className="bg-slate-950/70 rounded px-2 py-1 border border-slate-800">
+                          <div className="text-[9px] text-slate-400 uppercase leading-tight">Reachable asset value reduced</div>
+                          <div className="font-bold text-cyan-300">{opt.risk_removed_pct.toFixed(1)}%</div>
+                        </div>
+                        <div className="bg-slate-950/70 rounded px-2 py-1 border border-slate-800">
+                          <div className="text-[9px] text-slate-400 uppercase">Disruption</div>
+                          <div className="font-bold text-amber-300">{opt.disruption_score.toFixed(1)}</div>
+                        </div>
+                      </div>
 
-                  <div className="text-[10px] text-slate-400 leading-tight line-clamp-2">
-                    Breaks:{' '}
-                    {opt.broken_services.length > 0
-                      ? opt.broken_services.map((s) => s.service).join(', ')
-                      : 'None'}
-                  </div>
+                      <div className="text-[10px] text-slate-400 leading-tight line-clamp-2">
+                        Breaks:{' '}
+                        {opt.broken_services.length > 0
+                          ? opt.broken_services.map((s) => s.service).join(', ')
+                          : 'None'}
+                      </div>
+                    </>
+                  )}
                   {opt.recommendation_reason && (opt.recommended || opt.applied) && (
-                    <div className="text-[10px] text-emerald-300/90 leading-tight line-clamp-2">
+                    <div className="text-[10px] text-emerald-300/90 leading-tight line-clamp-3">
                       {opt.recommendation_reason}
                     </div>
                   )}

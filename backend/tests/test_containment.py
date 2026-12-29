@@ -123,3 +123,21 @@ def test_approving_protective_combination_leaves_no_new_recommendation() -> None
     assert len(after) == len(rec.targets)
     assert all("protected" in o.recommendation_reason.lower() for o in after)
 
+
+def test_applied_action_not_forced_to_zero_scores_by_self_comparison() -> None:
+    topo = Topology.load()
+    compromised = ["ws-03", "file-srv"]
+
+    # Approving Block ws-03 -> ws-04 removes ws-04 (asset_value=1 out of 40 = 2.5% or 5.0% depending on reachable set).
+    t_ws04 = ContainmentTarget(action_type="block_connection", src="ws-03", dst="ws-04", port=22)
+    before = plan_containment(topo, compromised, applied_actions=[])
+    orig_opt = next(o for o in before if o.option_id == "opt-block-ws-03-ws-04-22")
+    assert orig_opt.risk_removed_pct > 0.0
+
+    after = plan_containment(topo, compromised, applied_actions=[t_ws04])
+    applied_opt = next(o for o in after if o.option_id == "opt-block-ws-03-ws-04-22")
+    assert applied_opt.applied is True
+    assert applied_opt.risk_removed_pct == orig_opt.risk_removed_pct
+    assert applied_opt.disruption_score == orig_opt.disruption_score
+
+
