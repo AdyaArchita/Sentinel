@@ -1,0 +1,160 @@
+"""Incident builder: correlates linked alerts into one ordered attack chain.
+
+Fix #2: Unlinked benign bursts (like the nightly backup from backup-srv) stay in
+standalone_alert_ids so they can be dismissed without ever entering incident.stages.
+"""
+from __future__ import annotations
+
+from .containment import plan_containment
+from .models import Alert, ContainmentTarget, GraphEdge, Incident, IncidentStage
+from .topology import Topology
+
+
+def build_incident(
+    topo: Topology,
+    alerts: list[Alert],
+    applied_actions: list[ContainmentTarget],
+    summary: str | None = None,
+) -> Incident:
+    active_alerts = [a for a in alerts if a.status == "active"]
+    dismissed_ids = [a.alert_id for a in alerts if a.status == "false_positive"]
+
+    # Sort deterministically by sim_time_sec then alert_id
+    active_alerts.sort(key=lambda a: (a.sim_time_sec, a.alert_id))
+
+    # Determine seed attack hosts:
+    # A host becomes compromised when:
+    # - repeated_logins_success lands on dst_host
+    # - first_time_internal_connection lands on dst_host (excluding crown_jewel unless it's actually compromised;
+    #   for the demo we mark ws-03 on brute-force success and file-srv on lateral movement from compromised ws-03).
+    compromised: list[str] = []
+    linked_alert_ids: set[str] = set()
+    chain_hosts: set[str] = set()
+
+    # Pass 1: find scan / brute-force / ML alerts to seed the attack chain
+    for a in active_alerts:
+        if a.detector in ("scan_fan_out", "repeated_logins", "repeated_logins_success", "xgboost_flow_classifier"):
+            linked_alert_ids.add(a.alert_id)
+            chain_hosts.add(a.src_host)
+            chain_hosts.add(a.dst_host)
+            if a.detector == "repeated_logins_success" and a.dst_host not in compromised:
+                compromised.append(a.dst_host)
+
+    # Pass 2: propagate lateral movement & exfiltration linked to compromised/chain hosts
+    changed = True
+    while changed:
+        changed = False
+        for a in active_alerts:
+            if a.alert_id in linked_alert_ids:
+                continue
+            if a.detector == "first_time_internal_connection" and a.src_host in compromised:
+                linked_alert_ids.add(a.alert_id)
+                chain_hosts.add(a.src_host)
+                chain_hosts.add(a.dst_host)
+                if a.dst_host != topo.crown_jewel and a.dst_host not in compromised:
+                    compromised.append(a.dst_host)
+                changed = True
+            elif a.detector == "unusual_outbound_volume" and a.src_host in compromised:
+                linked_alert_ids.add(a.alert_id)
+                chain_hosts.add(a.src_host)
+                chain_hosts.add(a.dst_host)
+                changed = True
+
+    chain_alerts = [a for a in active_alerts if a.alert_id in linked_alert_ids]
+    standalone_ids = [a.alert_id for a in active_alerts if a.alert_id not in linked_alert_ids]
+
+    # Build ordered stages strictly from chain_alerts (NEVER standalone alerts like nightly backup)
+    stages: list[IncidentStage] = []
+    for idx, a in enumerate(chain_alerts, start=1):
+        stages.append(
+            IncidentStage(
+                stage_order=idx,
+                mitre_id=a.mitre_id,
+                label=a.title,
+                alert_ids=[a.alert_id],
+                src_host=a.src_host,
+                dst_host=a.dst_host,
+                sim_time_sec=a.sim_time_sec,
+                data_origin=a.data_origin,
+            )
+        )
+
+    # Graph edges: observed_attack (solid) vs possible_next_step (dashed)
+    active_graph = topo.apply_actions(applied_actions)
+    graph_edges: list[GraphEdge] = []
+    obs_map: dict[tuple[str, str], GraphEdge] = {}
+    for a in chain_alerts:
+        key = (a.src_host, a.dst_host)
+        if key not in obs_map:
+            obs_map[key] = GraphEdge(
+                edge_id=f"e-obs-{a.src_host}-{a.dst_host}",
+                src=a.src_host,
+                dst=a.dst_host,
+                kind="observed_attack",
+                mitre_id=a.mitre_id,
+                alert_ids=[a.alert_id],
+            )
+        else:
+            obs_map[key].alert_ids.append(a.alert_id)
+            if a.mitre_id:
+                obs_map[key].mitre_id = a.mitre_id
+    graph_edges.extend(obs_map.values())
+
+    # Possible next steps from ALL compromised hosts + reachable hosts toward crown jewel
+    if compromised:
+        reached = topo.reachable_from(active_graph, compromised)
+        pos_seen: set[tuple[str, str]] = set()
+        for u, v, attrs in sorted(active_graph.edges(data=True)):
+            if u in reached and (u, v) not in obs_map and (u, v) not in pos_seen:
+                pos_seen.add((u, v))
+                graph_edges.append(
+                    GraphEdge(
+                        edge_id=f"e-pos-{u}-{v}",
+                        src=u,
+                        dst=v,
+                        kind="possible_next_step",
+                        mitre_id=None,
+                        alert_ids=[],
+                        port=attrs.get("port"),
+                        requires_account=attrs.get("requires_account"),
+                    )
+                )
+
+    hops, closest_src = topo.shortest_hops_to_crown_jewel(active_graph, compromised)
+    crown_reachable = hops is not None
+
+    if not compromised:
+        if chain_alerts:
+            status = "open"
+            status_sentence = f"Suspicious activity detected ({len(chain_alerts)} alerts) — no host confirmed compromised yet"
+        else:
+            status = "monitoring"
+            status_sentence = "Monitoring lab network — no active compromise"
+    elif crown_reachable:
+        status = "open"
+        hop_word = "hop" if hops == 1 else "hops"
+        status_sentence = f"Database at risk: {hops} {hop_word} away from {closest_src}"
+    else:
+        status = "contained"
+        status_sentence = f"Database contained: no path from compromised hosts ({', '.join(compromised)})"
+
+    containment_options = plan_containment(topo, compromised, applied_actions) if compromised else []
+
+    return Incident(
+        incident_id="inc-001",
+        title="College Lab Intrusion Investigation",
+        status=status,
+        crown_jewel=topo.crown_jewel,
+        compromised_hosts=compromised,
+        hops_to_crown_jewel=hops,
+        crown_jewel_reachable=crown_reachable,
+        status_sentence=status_sentence,
+        active_alert_ids=[a.alert_id for a in chain_alerts],
+        dismissed_alert_ids=dismissed_ids,
+        standalone_alert_ids=standalone_ids,
+        stages=stages,
+        graph_edges=graph_edges,
+        containment_options=containment_options,
+        applied_actions=applied_actions,
+        summary=summary,
+    )
