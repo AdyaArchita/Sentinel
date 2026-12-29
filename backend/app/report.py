@@ -77,9 +77,9 @@ def render_markdown_report(incident: Incident, alerts: list[Alert], topo: Topolo
         if has_applied:
             lines.extend(
                 [
-                    "_Note: Per-action figures for **applied** rows are leave-one-out values "
-                    "(computed by removing only that action from the current applied set) and are **non-additive**. "
-                    "See **Applied Actions (Simulated)** below for the combined total._",
+                    "_Note: For **applied** rows, **DB Reachable After** and **Reachable Assets** reflect the full current applied set. "
+                    "**Reachable Asset Value Reduced** and **Disruption** are **marginal (leave-one-out) deltas** from adding that action on top of the other applied actions, and are **non-additive** "
+                    "— see **Applied Actions (Simulated)** below for the combined total._",
                     "",
                 ]
             )

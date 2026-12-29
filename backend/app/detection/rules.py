@@ -248,7 +248,7 @@ class RuleEngine:
                         detector="repeated_logins",
                         severity="high",
                         confidence=None,
-                        title=f"Brute force: {len(recent)} failed {event.service.upper()} logins to {event.dst_host}",
+                        title=f"Brute force threshold reached: {len(recent)} failed {event.service.upper()} logins to {event.dst_host}",
                         src_host=event.src_host,
                         dst_host=event.dst_host,
                         username=event.username,
@@ -256,8 +256,9 @@ class RuleEngine:
                         mitre_name="Brute Force: Password Guessing",
                         data_origin=event.data_origin,
                         explanation=(
-                            f"{event.src_host} recorded {len(recent)} failed {event.service.upper()} logins "
-                            f"for '{event.username}' on {event.dst_host} within 15 seconds."
+                            f"{event.src_host} reached the brute-force threshold ({len(recent)}/{BRUTE_FORCE_MIN_FAILURES} failed "
+                            f"{event.service.upper()} logins) for '{event.username}' on {event.dst_host} within 15 seconds. "
+                            f"Any further failures before login are included in the total on the success alert."
                         ),
                         raw_evidence={
                             "rule": "repeated_logins",
@@ -289,7 +290,7 @@ class RuleEngine:
                     mitre_name="Brute Force: Password Guessing",
                     data_origin=event.data_origin,
                     explanation=(
-                        f"After {len(fail_ids)} failed logins, '{event.username}' succeeded on "
+                        f"After {len(fail_ids)} total failed logins in the 15s window, '{event.username}' succeeded on "
                         f"{event.dst_host} ({event.service.upper()}). Host treated as compromised."
                     ),
                     raw_evidence={

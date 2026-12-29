@@ -114,8 +114,9 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
             label: 'data(label)',
             color: '#fda4af',
             'font-size': 9,
+            'text-margin-y': -10,
             'text-background-color': '#020617',
-            'text-background-opacity': 0.85,
+            'text-background-opacity': 0.9,
             'text-background-padding': '2px',
           },
         },
@@ -227,8 +228,17 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
 
     cy.elements().remove();
     cy.add(elements);
-    cy.fit(undefined, 36);
+    cy.fit(undefined, 52);
   }, [snapshot]);
+
+  useEffect(() => {
+    const onResize = () => {
+      cyRef.current?.resize();
+      cyRef.current?.fit(undefined, 52);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   return (
     <div className="relative w-full h-full bg-slate-950">

@@ -11,7 +11,7 @@ export function ContainmentDrawer({ snapshot, onApprove }: ContainmentDrawerProp
   const options = inc?.containment_options ?? [];
 
   return (
-    <section className="h-[225px] shrink-0 border-t border-slate-800 bg-slate-950 flex flex-col">
+    <section className="h-[272px] shrink-0 border-t border-slate-800 bg-slate-950 flex flex-col">
       <div className="px-4 py-2 border-b border-slate-800 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200">
