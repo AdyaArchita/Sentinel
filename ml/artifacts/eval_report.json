@@ -1,0 +1,213 @@
+{
+  "model": "XGBClassifier (hist, no SMOTE, no ensemble)",
+  "dataset": "DistriNet improved CIC-IDS2017",
+  "split_method": "70/15/15 temporal split within each class",
+  "attempted_policy": "All '*- Attempted' labels mapped to BENIGN",
+  "excluded_columns": [
+    "Attempted Category",
+    "Dst IP",
+    "Dst Port",
+    "Flow ID",
+    "Label",
+    "Src IP",
+    "Src Port",
+    "Timestamp",
+    "id"
+  ],
+  "feature_count": 81,
+  "train_rows": 279152,
+  "val_rows": 59819,
+  "test_rows": 59825,
+  "overall_benign_fpr": 0.005311,
+  "per_class": [
+    {
+      "class": "BENIGN",
+      "support": 45000,
+      "precision": 0.994,
+      "recall": 0.9947,
+      "f1": 0.9944,
+      "fpr": 0.018145,
+      "tp": 44761,
+      "fp": 269,
+      "fn": 239
+    },
+    {
+      "class": "Botnet",
+      "support": 111,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "tp": 111,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "class": "DDoS",
+      "support": 5250,
+      "precision": 1.0,
+      "recall": 0.9987,
+      "f1": 0.9993,
+      "fpr": 0.0,
+      "tp": 5243,
+      "fp": 0,
+      "fn": 7
+    },
+    {
+      "class": "DoS GoldenEye",
+      "support": 1136,
+      "precision": 0.9991,
+      "recall": 1.0,
+      "f1": 0.9996,
+      "fpr": 1.7e-05,
+      "tp": 1136,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "class": "DoS Hulk",
+      "support": 5250,
+      "precision": 0.999,
+      "recall": 1.0,
+      "f1": 0.9995,
+      "fpr": 9.2e-05,
+      "tp": 5250,
+      "fp": 5,
+      "fn": 0
+    },
+    {
+      "class": "DoS Slowhttptest",
+      "support": 261,
+      "precision": 0.3333,
+      "recall": 0.4674,
+      "f1": 0.3892,
+      "fpr": 0.004096,
+      "tp": 122,
+      "fp": 244,
+      "fn": 139
+    },
+    {
+      "class": "DoS Slowloris",
+      "support": 579,
+      "precision": 0.9933,
+      "recall": 0.5112,
+      "f1": 0.675,
+      "fpr": 3.4e-05,
+      "tp": 296,
+      "fp": 2,
+      "fn": 283
+    },
+    {
+      "class": "FTP-Patator",
+      "support": 596,
+      "precision": 1.0,
+      "recall": 0.995,
+      "f1": 0.9975,
+      "fpr": 0.0,
+      "tp": 593,
+      "fp": 0,
+      "fn": 3
+    },
+    {
+      "class": "Heartbleed",
+      "support": 2,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "fpr": 0.0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 2
+    },
+    {
+      "class": "Infiltration",
+      "support": 6,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "tp": 6,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "class": "Infiltration - Portscan",
+      "support": 920,
+      "precision": 0.986,
+      "recall": 0.9967,
+      "f1": 0.9914,
+      "fpr": 0.000221,
+      "tp": 917,
+      "fp": 13,
+      "fn": 3
+    },
+    {
+      "class": "Portscan",
+      "support": 253,
+      "precision": 0.4416,
+      "recall": 0.747,
+      "f1": 0.5551,
+      "fpr": 0.004012,
+      "tp": 189,
+      "fp": 239,
+      "fn": 64
+    },
+    {
+      "class": "SSH-Patator",
+      "support": 445,
+      "precision": 1.0,
+      "recall": 0.9281,
+      "f1": 0.9627,
+      "fpr": 0.0,
+      "tp": 413,
+      "fp": 0,
+      "fn": 32
+    },
+    {
+      "class": "Web Attack - Brute Force",
+      "support": 11,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "tp": 11,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "class": "Web Attack - SQL Injection",
+      "support": 2,
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1": 0.6667,
+      "fpr": 0.0,
+      "tp": 1,
+      "fp": 0,
+      "fn": 1
+    },
+    {
+      "class": "Web Attack - XSS",
+      "support": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "fpr": 0.0,
+      "tp": 3,
+      "fp": 0,
+      "fn": 0
+    }
+  ],
+  "known_misses": [
+    {
+      "class": "DoS Slowhttptest",
+      "support": 261,
+      "recall": 0.4674
+    },
+    {
+      "class": "Heartbleed",
+      "support": 2,
+      "recall": 0.0
+    }
+  ],
+  "training_seconds": 209.6
+}

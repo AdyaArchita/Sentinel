@@ -19,6 +19,8 @@ FEATURE_GLOSSARY: dict[str, str] = {
     "Flow Packets/s": "packet rate (packets per second)",
     "SYN Flag Count": "number of connection-initiation (SYN) flags",
     "RST Flag Count": "number of abrupt reset (RST) flags",
+    "Fwd RST Flags": "abrupt connection-reset (RST) flags sent by the source",
+    "Bwd RST Flags": "abrupt connection-reset (RST) flags sent by the receiver",
     "PSH Flag Count": "number of immediate-push (PSH) flags",
     "ACK Flag Count": "number of acknowledgment (ACK) flags",
     "FIN Flag Count": "number of connection-close (FIN) flags",
