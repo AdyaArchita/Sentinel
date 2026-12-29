@@ -61,6 +61,10 @@ def test_full_api_flow_end_to_end() -> None:
     assert r_md.status_code == 200
     assert "Sentinel Incident Report" in r_md.text
     assert "Reachable Asset Value Reduced" in r_md.text
+    assert "non-additive" in r_md.text
+    assert "Combined Reachable Asset Value Reduced**: 25.0%" in r_md.text
+    assert "Combined Disruption**: 15.6" in r_md.text
+    assert "Reachable Assets After Applied Set**: 10/15" in r_md.text
     assert "Dismissed False Positives" in r_md.text
 
     # Reset clears applied actions and restores the original containment options

@@ -240,7 +240,7 @@ async def create_summary() -> dict:
 
 @app.get("/api/report.md", response_class=PlainTextResponse)
 def download_report_md() -> PlainTextResponse:
-    md = render_markdown_report(state.incident, state.alerts)
+    md = render_markdown_report(state.incident, state.alerts, state.topo)
     return PlainTextResponse(
         content=md,
         headers={"Content-Disposition": 'attachment; filename="sentinel-incident-report.md"'},
