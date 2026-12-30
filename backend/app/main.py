@@ -88,13 +88,15 @@ class EngineState:
 
         if isinstance(evt, Flow):
             self.recent_flows = (self.recent_flows + [evt])[-40:]
-            ml_alert = self.ml.predict_flow(evt)
-            if ml_alert:
-                new_alerts.append(ml_alert)
-            new_alerts.extend(self.rules.process_flow(evt))
+            if not self.topo.is_flow_blocked(evt.src_host, evt.dst_host, evt.dst_port, self.applied_actions):
+                ml_alert = self.ml.predict_flow(evt)
+                if ml_alert:
+                    new_alerts.append(ml_alert)
+                new_alerts.extend(self.rules.process_flow(evt))
         else:
             self.recent_auth = (self.recent_auth + [evt])[-25:]
-            new_alerts.extend(self.rules.process_auth(evt))
+            if not self.topo.is_auth_blocked(evt.src_host, evt.dst_host, evt.username, self.applied_actions):
+                new_alerts.extend(self.rules.process_auth(evt))
 
         for a in new_alerts:
             self.alerts.append(a)

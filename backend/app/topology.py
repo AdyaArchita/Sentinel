@@ -97,3 +97,43 @@ class Topology:
 
     def value_of(self, hosts: set[str]) -> int:
         return sum(self.host_map[h].asset_value for h in hosts if h in self.host_map)
+
+    def is_flow_blocked(
+        self, src_host: str, dst_host: str, dst_port: int, actions: list[ContainmentTarget]
+    ) -> bool:
+        """Return True if applied containment blocks this flow (by host, edge+port, or edge account)."""
+        if not actions:
+            return False
+        edge_acct = (
+            self.base_graph.edges[src_host, dst_host].get("requires_account")
+            if self.base_graph.has_edge(src_host, dst_host)
+            else None
+        )
+        for act in actions:
+            if act.action_type == "isolate_host" and act.host in (src_host, dst_host):
+                return True
+            if (
+                act.action_type == "block_connection"
+                and act.src == src_host
+                and act.dst == dst_host
+                and (act.port is None or act.port == dst_port)
+            ):
+                return True
+            if act.action_type == "lock_account" and act.username and edge_acct == act.username:
+                return True
+        return False
+
+    def is_auth_blocked(
+        self, src_host: str, dst_host: str, username: str, actions: list[ContainmentTarget]
+    ) -> bool:
+        """Return True if applied containment blocks this login event."""
+        if not actions:
+            return False
+        for act in actions:
+            if act.action_type == "isolate_host" and act.host in (src_host, dst_host):
+                return True
+            if act.action_type == "block_connection" and act.src == src_host and act.dst == dst_host:
+                return True
+            if act.action_type == "lock_account" and act.username == username:
+                return True
+        return False

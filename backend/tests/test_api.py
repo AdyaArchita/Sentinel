@@ -128,3 +128,32 @@ def test_report_formats_all_applied_action_types_readably() -> None:
     assert "- Isolate host: ws-03" in md
     assert "- Lock account: lab_admin" in md
     assert "'action_type'" not in md
+
+
+def test_applied_containment_blocks_later_replay_events() -> None:
+    from backend.app.models import ContainmentTarget
+
+    state.reset()
+    # Apply isolate_host(ws-03), block(file-srv -> student-db:5432), lock_account(lab_admin)
+    state.applied_actions = [
+        ContainmentTarget(action_type="block_connection", src="file-srv", dst="student-db", port=5432),
+        ContainmentTarget(action_type="lock_account", username="lab_admin"),
+        ContainmentTarget(action_type="isolate_host", host="file-srv"),
+    ]
+    while state.step_one():
+        pass
+
+    # Blocked flows/logins must NOT raise alerts for lab_admin brute force, ws-03 -> file-srv SMB,
+    # file-srv -> student-db:5432, or file-srv -> gateway exfil.
+    for a in state.alerts:
+        assert a.username != "lab_admin", f"Blocked account raised alert: {a.title}"
+        assert a.src_host != "file-srv", f"Isolated host raised alert: {a.title}"
+        assert a.dst_host != "file-srv", f"Isolated host raised alert: {a.title}"
+        assert a.dst_host != "student-db", f"Blocked DB flow raised alert: {a.title}"
+
+    # Verify port-specific block does NOT block a different port
+    topo = state.topo
+    port_only = [ContainmentTarget(action_type="block_connection", src="file-srv", dst="student-db", port=5432)]
+    assert topo.is_flow_blocked("file-srv", "student-db", 5432, port_only) is True
+    assert topo.is_flow_blocked("file-srv", "student-db", 9999, port_only) is False
+    state.reset()
