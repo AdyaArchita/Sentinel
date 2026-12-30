@@ -99,6 +99,7 @@ export interface ContainmentOption {
   stops_exfiltration: boolean;
   cuts_inbound: boolean;
   assets_still_reachable: number;
+  reachable_host_ids: string[];
   total_assets: number;
   broken_services: BrokenService[];
   disruption_score: number;
@@ -127,6 +128,20 @@ export interface Incident {
   summary: string | null;
 }
 
+export interface AlertGroup {
+  group_key: string;
+  src_host: string;
+  detector: string;
+  layer: AlertLayer;
+  mitre_id: string | null;
+  title: string;
+  count: number;
+  first_seen_sec: number;
+  last_seen_sec: number;
+  alert_ids: string[];
+  status: AlertStatus;
+}
+
 export interface SnapshotResponse {
   replay_status: 'idle' | 'running' | 'paused' | 'completed';
   sim_time_sec: number;
@@ -137,4 +152,5 @@ export interface SnapshotResponse {
   base_edges: BaseEdge[];
   incident: Incident;
   alerts: Alert[];
+  grouped_alerts: AlertGroup[];
 }

@@ -1,47 +1,43 @@
-# Sentinel — 2-Minute Demo Script
+# Sentinel: 2-minute demo script
 
-**Pitch:** *"Sentinel: the cheapest way to stop this attack."*
+**Pitch:** "Sentinel shows what it costs to stop an attack, before you act."
 
-## Setup (before judges walk up)
-1. Run `.\run.ps1` (starts FastAPI backend on `:8000` and Vite UI on `:5173`).
-2. Open `http://127.0.0.1:5173` full-screen (dark single-screen layout).
-3. Click **Reset** once so you start cleanly from `t=0.0s`.
+## Setup
+1. Run `.\run.ps1`, open `http://127.0.0.1:5173` full screen.
+2. Click **Reset**. Rehearse Reset → Start three times.
 
-## Live Walkthrough (~2:00)
+## Walkthrough
 
-- **0:00–0:20 | Hook & Problem**
-  - "Small labs and college IT teams get flooded with alerts, and when an attacker gets in, existing tools either show a noisy graph or say *'isolate the server'* — which knocks out legitimate work."
-  - "Sentinel joins scattered alerts into one incident, shows **observed attacks (solid red)** vs **possible next steps (dashed amber)**, and compares containment options by **risk removed AND work disrupted**."
+**0:00–0:20 | Problem**
+"College IT teams get scattered alerts, and the usual advice is 'isolate the server', which also knocks out real work. Sentinel joins the alerts into one incident and compares ways to contain it."
 
-- **0:20–0:55 | Live Replay**
-  - Click **Start**.
-  - Baseline traffic runs first so *first-time internal connection* means something.
-  - Point out each stage as it appears in the right-hand timeline:
-    1. **Port scan (`T1046`)** — `gateway → ws-03` (click to expand evidence; note `dataset_heldout` or `scripted` badge + SHAP if ML loaded).
-    2. **SSH brute force (`T1110.001`)** — separate `AuthEvent` log stream (`lab_admin` fails 5× then succeeds → `ws-03` compromised).
-    3. **Nightly backup alert** — pops up in **Standalone Alerts** (NOT in the attack chain!). Say: *"Notice Sentinel did NOT merge the nightly backup into the attack."*
-    4. **Lateral movement (`T1021.002`)** — `ws-03 → file-srv` (first-time SMB).
-    5. **DB attempt & Exfiltration (`T1048`)** — `file-srv → student-db:5432`, then 120 MB outbound from `file-srv → gateway`.
-  - Read the top status banner: **"Database at risk: 1 hop away from file-srv."**
+**0:20–0:55 | Replay** (click **Start**)
+"This is a simulated lab. The port-scan flows use held-out CIC-IDS2017 feature vectors and are flagged by our XGBoost model and a rule. The later stages are scripted and detected by rules."
+- Port scan: `gateway → ws-03`
+- SSH brute force: `lab_admin` fails, then succeeds
+- Backup alert: "A large transfer, but not linked to the attack."
+- Lateral movement: `ws-03 → file-srv`
+- Database attempt, then 120 MB leaving from `file-srv`
 
-- **0:55–1:20 | Dismiss False Alarm**
-  - Click **FP** on the `backup-srv` nightly backup alert.
-  - Show it moves to **Dismissed False Positives** and the incident chain recomputes cleanly without touching the real attack.
+**0:55–1:10 | False alarm**
+Click **FP** on the `backup-srv` alert. "The analyst dismisses it, and the attack chain is unchanged."
 
-- **1:20–1:45 | The Core Pitch — Containment Comparison**
-  - Point to the bottom drawer:
-    - Show **Block `ws-03 → file-srv`** → badge says **`DB STILL AT RISK`** (because `file-srv` is already compromised!).
-    - Show **Block `file-srv → student-db`** alone → still **`DB STILL AT RISK`** (because `admin-pc → student-db` is still reachable!).
-    - Show **Isolate `file-srv`** alone → still leaves `ws-03 → admin-pc → student-db` open!
-    - Point to **RECOMMENDED**: the lowest-disruption **2-action combination** that cuts **every** path to `student-db`:
-      **`Block admin-pc → student-db (TCP/5432) + Block file-srv → student-db (TCP/5432)`**.
-  - Click **Approve** → top banner flips emerald: **"Database contained: no path from compromised hosts."**
+**1:10–1:45 | Containment** (the main point)
+"A good plan has to do three things: protect the database, stop the leak and lock the attacker out." Point to the top three rows:
 
-- **1:45–2:00 | Evidence, Summary & Report**
-  - Click **Summary** (offline template fallback or LLM, grounded strictly in recorded evidence).
-  - Click **Report** to download `sentinel-incident-report.md`.
-  - Close: *"Every metric, every edge, and every recommendation is computed live from the network graph — with evidence behind every step."*
+| Plan | Actions | Disruption | Exposure cut | Say |
+|---|---|---|---|---|
+| Recommended | 3 | 40.6 | 75% | "Quick to carry out." |
+| Isolate both hosts | 2 | 50.0 | 87.5% | "Cuts more exposure, breaks more." |
+| Six blocks | 6 | 28.1 | 75% | "Same exposure cut, less disruption, twice the steps." |
 
-## Backup Video Checklist
-- Record one clean 1080p MP4 run-through of the steps above (no mic noise, cursor steady).
-- Test Reset → Start **3 times** before recording.
+"The analyst chooses the trade-off." Click **Approve** on the recommended plan. The banner reads **Database contained**.
+
+**1:45–2:00 | Report**
+Click **Summary**, then **Report**. "Every containment figure is computed from the network graph."
+
+## If judges ask
+- **How accurate is the model?** On our test split, 0.50% of benign flows are falsely flagged. At our deployed threshold we miss 2.18% of attacks. Portscan precision is 0.46, and slow DoS attacks are our weak spot.
+- **Is the split realistic?** It is by time within each class, so scores may be higher than on new traffic.
+- **Why recommend 3 actions if 6 is cheaper?** Fewer steps are faster to carry out. Both are shown.
+- **Is this a live network?** No, it is a replay on a modelled topology.

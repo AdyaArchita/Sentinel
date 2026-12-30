@@ -8,8 +8,38 @@ from __future__ import annotations
 import networkx as nx
 
 from .containment import plan_containment
-from .models import Alert, ContainmentTarget, GraphEdge, Incident, IncidentStage
+from .models import Alert, AlertGroup, ContainmentTarget, GraphEdge, Incident, IncidentStage
 from .topology import Topology
+
+
+def group_alerts(alerts: list[Alert]) -> list[AlertGroup]:
+    """Group repeated alerts by (src_host, detector) with count and first/last seen."""
+    buckets: dict[tuple[str, str], list[Alert]] = {}
+    for a in sorted(alerts, key=lambda x: (x.sim_time_sec, x.alert_id)):
+        key = (a.src_host, a.detector)
+        buckets.setdefault(key, []).append(a)
+    groups: list[AlertGroup] = []
+    for (src_host, detector), items in buckets.items():
+        first = items[0]
+        last = items[-1]
+        status = "active" if any(i.status == "active" for i in items) else "false_positive"
+        groups.append(
+            AlertGroup(
+                group_key=f"{src_host}:{detector}",
+                src_host=src_host,
+                detector=detector,
+                layer=first.layer,
+                mitre_id=first.mitre_id,
+                title=first.title,
+                count=len(items),
+                first_seen_sec=first.sim_time_sec,
+                last_seen_sec=last.sim_time_sec,
+                alert_ids=[i.alert_id for i in items],
+                status=status,  # type: ignore[arg-type]
+            )
+        )
+    groups.sort(key=lambda g: (g.first_seen_sec, g.group_key))
+    return groups
 
 
 def _has_path(g: nx.DiGraph, src: str, dst: str) -> bool:
@@ -37,8 +67,16 @@ def build_incident(
     linked_alert_ids: set[str] = set()
     chain_hosts: set[str] = set()
 
-    # Pass 1: find scan / brute-force / ML alerts to seed the attack chain
+    # Pass 1: find scan / brute-force / ML alerts to seed the attack chain.
+    # ML Portscan (T1046) alerts join the chain only when an active scan_fan_out rule
+    # alert agrees on the same (src_host, dst_host), regardless of arrival order.
+    active_scan_pairs = {
+        (a.src_host, a.dst_host) for a in active_alerts if a.detector == "scan_fan_out"
+    }
     for a in active_alerts:
+        if a.detector == "xgboost_flow_classifier" and a.mitre_id == "T1046":
+            if (a.src_host, a.dst_host) not in active_scan_pairs:
+                continue
         if a.detector in ("scan_fan_out", "repeated_logins", "repeated_logins_success", "xgboost_flow_classifier"):
             linked_alert_ids.add(a.alert_id)
             chain_hosts.add(a.src_host)
@@ -102,10 +140,11 @@ def build_incident(
         if a.mitre_id == "T1046":
             portscan_stage_by_pair[(a.src_host, a.dst_host)] = stage
 
-    # Graph edges: observed_attack (solid) vs possible_next_step (dashed)
+    # Graph edges: when no host is confirmed compromised, draw scan-only edges dashed amber (possible_next_step)
     active_graph = topo.apply_actions(applied_actions)
     graph_edges: list[GraphEdge] = []
     obs_map: dict[tuple[str, str], GraphEdge] = {}
+    edge_kind = "observed_attack" if compromised else "possible_next_step"
     for a in chain_alerts:
         key = (a.src_host, a.dst_host)
         if key not in obs_map:
@@ -113,7 +152,7 @@ def build_incident(
                 edge_id=f"e-obs-{a.src_host}-{a.dst_host}",
                 src=a.src_host,
                 dst=a.dst_host,
-                kind="observed_attack",
+                kind=edge_kind,  # type: ignore[arg-type]
                 mitre_id=a.mitre_id,
                 alert_ids=[a.alert_id],
             )
@@ -154,10 +193,15 @@ def build_incident(
     if not compromised:
         if chain_alerts:
             status = "open"
-            status_sentence = f"Suspicious activity detected ({len(chain_alerts)} alerts) — no host confirmed compromised yet"
+            status_sentence = (
+                f"Suspicious, unconfirmed — no host confirmed compromised yet ({len(chain_alerts)} alert(s))"
+            )
         else:
             status = "monitoring"
             status_sentence = "Monitoring lab network — no active compromise"
+    elif topo.crown_jewel in compromised:
+        status = "open"
+        status_sentence = f"Crown jewel already compromised: {topo.crown_jewel} — damage control mode"
     elif crown_reachable:
         status = "open"
         db_obs = next(
@@ -180,6 +224,9 @@ def build_incident(
         status_sentence = (
             f"Database protected, but outbound leak still open from {', '.join(open_exfil_sources)}"
         )
+    elif not applied_actions:
+        status = "contained"
+        status_sentence = "Already contained, no action needed"
     else:
         status = "contained"
         status_sentence = f"Database contained: no path from compromised hosts ({', '.join(compromised)})"

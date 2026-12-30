@@ -1,6 +1,7 @@
 {
   "name": "Sentinel College Lab Network",
   "crown_jewel": "student-db",
+  "approved_backup_hosts": ["backup-srv"],
   "hosts": [
     { "id": "gateway", "label": "Internet Gateway", "role": "gateway", "ip": "10.0.0.1", "asset_value": 2, "zone": "edge" },
     { "id": "web-srv", "label": "Web Server", "role": "server", "ip": "10.0.1.10", "asset_value": 4, "zone": "dmz" },

@@ -134,3 +134,16 @@ def test_rule_alerts_have_null_confidence() -> None:
         assert a.layer == "rule"
         assert a.confidence is None
         assert len(a.raw_evidence) > 0
+
+
+def test_outbound_severity_ignores_scenario_phase() -> None:
+    def severity(src: str) -> str:
+        flow = Flow(
+            flow_id="f-x", sim_time_sec=1.0, phase="attack", src_host=src, dst_host="gateway",
+            dst_port=443, protocol=6, bytes_out=85_000_000, bytes_in=1, packets=1,
+            duration_ms=1, data_origin="scripted", features={},
+        )
+        return RuleEngine().process_flow(flow)[0].severity
+
+    assert severity("backup-srv") == "medium"
+    assert severity("file-srv") == "critical"

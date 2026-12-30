@@ -2,11 +2,12 @@
 
 Rules strictly enforced:
 - Map all '*- Attempted' labels to 'BENIGN'.
-- Drop duplicates on feature columns.
+- Drop duplicates on feature columns, within each file and again across all files.
 - Exclude id, Flow ID, Src IP, Src Port, Dst IP, Dst Port, Timestamp, Label, Attempted Category.
 - Sort by Timestamp and split by time (70/15/15) WITHIN EACH class — never random split.
 - No SMOTE, no ensemble, no deep learning.
 - Report per-class precision, recall, F1, false-positive rate, and known misses honestly.
+- Choose class weighting and tree count on validation only; score test once, with the chosen model.
 - Export held-out Portscan feature vectors for the deterministic replay demo.
 """
 from __future__ import annotations
@@ -18,12 +19,15 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import xgboost as xgb
-from sklearn.metrics import precision_recall_fscore_support
+from sklearn.metrics import confusion_matrix, f1_score, precision_recall_fscore_support
+from sklearn.utils.class_weight import compute_sample_weight
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "ml" / "data"
-ARTIFACTS_DIR = ROOT / "ml" / "artifacts"
-ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+# Written beside the live artifacts so a worse run never overwrites the model the app is using.
+ARTIFACTS_DIR = ROOT / "ml" / "artifacts_new"
+ALERT_CONFIDENCE = 0.65  # must match the threshold in backend/app/detection/ml_model.py
+MIN_SUPPORT_FOR_SELECTION = 20  # classes smaller than this are too noisy to choose a model by
 
 EXCLUDE_COLS = {
     "id",
@@ -88,6 +92,14 @@ def load_and_clean() -> tuple[pd.DataFrame, list[str]]:
     full = pd.concat(frames, ignore_index=True)
     assert feature_cols is not None
 
+    # The same flow can appear in more than one file; drop repeats so it cannot sit in both train and test
+    before = len(full)
+    full = full.sort_values("Timestamp", kind="stable").drop_duplicates(subset=feature_cols + ["Label"])
+    full = full.reset_index(drop=True)
+    conflicting = int(full.duplicated(subset=feature_cols, keep=False).sum())
+    print(f"Cross-file duplicates dropped: {before - len(full):,}")
+    print(f"Rows whose features also appear under a different label: {conflicting:,}")
+
     # Drop constant columns
     non_const = [c for c in feature_cols if full[c].nunique(dropna=False) > 1]
     dropped = sorted(set(feature_cols) - set(non_const))
@@ -112,7 +124,7 @@ def temporal_split(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.Dat
         grp = grp.sort_values("Timestamp")
         n = len(grp)
         if n < 5:
-            # Tiny classes go into train+test note (cannot meaningfully 3-way split)
+            # Tiny classes go into train only (cannot meaningfully 3-way split)
             trains.append(grp)
             continue
         t_end = max(1, int(n * 0.70))
@@ -148,27 +160,52 @@ def main() -> None:
     X_test = test_df[feature_cols].to_numpy(dtype=np.float32)
     y_test = test_df["Label"].map(label_to_id).to_numpy(dtype=np.int32)
 
-    model = xgb.XGBClassifier(
-        objective="multi:softprob",
-        num_class=len(labels_sorted),
-        n_estimators=180,
-        max_depth=6,
-        learning_rate=0.1,
-        subsample=0.8,
-        colsample_bytree=0.8,
-        tree_method="hist",
-        eval_metric="mlogloss",
-        random_state=42,
-        n_jobs=4,
-    )
-    print("Training XGBoost...")
-    model.fit(X_train, y_train, eval_set=[(X_val, y_val)], verbose=False)
+    ids = list(range(len(labels_sorted)))
+    val_support = np.bincount(y_val, minlength=len(ids))
+    select_ids = [i for i in ids if val_support[i] >= MIN_SUPPORT_FOR_SELECTION]
 
-    print("Evaluating on held-out temporal test split...")
-    y_pred = model.predict(X_test)
-    p, r, f1, supp = precision_recall_fscore_support(
-        y_test, y_pred, labels=list(range(len(labels_sorted))), zero_division=0
+    # Three weighting choices; the validation split decides between them and also stops each one early.
+    balanced = compute_sample_weight("balanced", y_train)
+    weightings = {"none": None, "sqrt_balanced": np.sqrt(balanced), "balanced": balanced}
+    candidates, best = [], None
+    for name, weight in weightings.items():
+        print(f"Training XGBoost (class weighting: {name})...")
+        clf = xgb.XGBClassifier(
+            objective="multi:softprob",
+            num_class=len(labels_sorted),
+            n_estimators=800,
+            early_stopping_rounds=30,
+            max_depth=6,
+            learning_rate=0.1,
+            subsample=0.8,
+            colsample_bytree=0.8,
+            tree_method="hist",
+            eval_metric="mlogloss",
+            random_state=42,
+            n_jobs=4,
+        )
+        clf.fit(X_train, y_train, sample_weight=weight, eval_set=[(X_val, y_val)], verbose=False)
+        score = float(f1_score(y_val, clf.predict(X_val), labels=select_ids, average="macro", zero_division=0))
+        candidates.append({"class_weighting": name, "val_macro_f1": round(score, 4), "trees": clf.best_iteration + 1})
+        print(f"  validation macro-F1={score:.4f} | trees={clf.best_iteration + 1}")
+        if best is None or score > best[0]:
+            best = (score, name, clf)
+    _, weighting, model = best
+    trees = model.best_iteration + 1
+
+    print(f"Evaluating '{weighting}' on the held-out temporal test split...")
+    probs = model.predict_proba(X_test)
+    y_pred = probs.argmax(axis=1)
+    p, r, f1, supp = precision_recall_fscore_support(y_test, y_pred, labels=ids, zero_division=0)
+
+    matrix = confusion_matrix(y_test, y_pred, labels=ids)
+    confusions = sorted(
+        ((int(matrix[i, j]), labels_sorted[i], labels_sorted[j]) for i in ids for j in ids if i != j and matrix[i, j]),
+        reverse=True,
     )
+    print("Largest confusions (true -> predicted):")
+    for count, true, predicted in confusions[:10]:
+        print(f"  {count:5d}  {true} -> {predicted}")
 
     per_class = []
     known_misses = []
@@ -204,8 +241,17 @@ def main() -> None:
         float(np.sum(actual_attack & pred_benign) / max(1, np.sum(actual_attack))), 6
     )
 
-    # Save artifacts
-    model.save_model(str(ARTIFACTS_DIR / "xgb_model.json"))
+    # What the running app would do: an attack call below the confidence threshold raises no alert
+    deployed = np.where(probs.max(axis=1) >= ALERT_CONFIDENCE, y_pred, benign_id)
+    as_deployed = {
+        "confidence_threshold": ALERT_CONFIDENCE,
+        "benign_fpr": round(float(np.mean(deployed[actual_benign] != benign_id)), 6),
+        "attack_miss_rate": round(float(np.mean(deployed[actual_attack] == benign_id)), 6),
+    }
+
+    # Save artifacts (only the trees up to the early-stopping point, so SHAP explains the same model)
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    model.get_booster()[:trees].save_model(str(ARTIFACTS_DIR / "xgb_model.json"))
     with (ARTIFACTS_DIR / "feature_cols.json").open("w", encoding="utf-8") as fh:
         json.dump(feature_cols, fh, indent=2)
     with (ARTIFACTS_DIR / "label_map.json").open("w", encoding="utf-8") as fh:
@@ -221,6 +267,13 @@ def main() -> None:
 
     report = {
         "model": "XGBClassifier (hist, no SMOTE, no ensemble)",
+        "class_weighting": weighting,
+        "trees": trees,
+        "validation_candidates": candidates,
+        "macro_f1": round(float(np.mean(f1[supp > 0])), 4),
+        "macro_f1_classes_with_20_plus": round(float(np.mean(f1[supp >= 20])), 4),
+        "as_deployed": as_deployed,
+        "confusion_matrix": {"labels": labels_sorted, "rows_true_cols_predicted": matrix.tolist()},
         "dataset": "DistriNet improved CIC-IDS2017",
         "split_method": "70/15/15 temporal split within each class",
         "attempted_policy": "All '*- Attempted' labels mapped to BENIGN",
@@ -242,9 +295,13 @@ def main() -> None:
         f"\nDone in {report['training_seconds']}s | overall benign FPR={overall_fpr:.4%} | "
         f"overall attack miss rate={overall_attack_miss_rate:.4%}"
     )
+    print(f"Macro-F1={report['macro_f1']} | at the app's {ALERT_CONFIDENCE} threshold: {as_deployed}")
     print(f"Known misses (recall < 0.50): {known_misses}")
     for row in per_class:
         print(f"  {row['class']:<28s} sup={row['support']:5d} P={row['precision']:.3f} R={row['recall']:.3f} F1={row['f1']:.3f} FPR={row['fpr']:.4f}")
+
+
+    print(f"Artifacts written to {ARTIFACTS_DIR}. Copy them into ml/artifacts to use this model.")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
-# Raw datasets (never commit)
+# Raw datasets & backup ML artifacts (never commit)
 ml/data/
+ml/artifacts_old/
+ml/artifacts_new/
 *.csv
 *.parquet
 *.zip

@@ -123,6 +123,7 @@ class ContainmentOption(BaseModel):
     stops_exfiltration: bool = True
     cuts_inbound: bool = True
     assets_still_reachable: int
+    reachable_host_ids: list[str] = Field(default_factory=list)
     total_assets: int
     broken_services: list[BrokenService]
     disruption_score: float
@@ -160,6 +161,22 @@ class HostNode(BaseModel):
     zone: str
 
 
+class AlertGroup(BaseModel):
+    """Repeated alerts grouped by (src_host, detector) while preserving raw alerts."""
+
+    group_key: str
+    src_host: str
+    detector: str
+    layer: AlertLayer
+    mitre_id: Optional[str] = None
+    title: str
+    count: int
+    first_seen_sec: float
+    last_seen_sec: float
+    alert_ids: list[str]
+    status: AlertStatus
+
+
 class SnapshotResponse(BaseModel):
     replay_status: Literal["idle", "running", "paused", "completed"]
     sim_time_sec: float
@@ -170,5 +187,6 @@ class SnapshotResponse(BaseModel):
     base_edges: list[dict[str, Any]]
     incident: Incident
     alerts: list[Alert]
+    grouped_alerts: list[AlertGroup] = Field(default_factory=list)
     recent_flows: list[Flow]
     recent_auth: list[AuthEvent]

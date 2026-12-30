@@ -30,7 +30,7 @@ def build_template_summary(incident: Incident, alerts: list[Alert]) -> str:
         leak_note = " WARNING: the top option still leaves an outbound data leak path open."
 
     rec_text = (
-        f"Recommended action (lowest disruption among the options evaluated): {rec.label} "
+        f"Recommended action (lowest disruption among plans of up to 3 actions): {rec.label} "
         f"(disruption {rec.disruption_score}, reachable asset value reduced {rec.risk_removed_pct}%)."
         if rec
         else (

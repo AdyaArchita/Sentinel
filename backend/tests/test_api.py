@@ -76,11 +76,12 @@ def test_full_api_flow_end_to_end() -> None:
     assert "non-additive" in r_md.text
     assert "full current applied set" in r_md.text
     assert "marginal (leave-one-out) deltas" in r_md.text
-    assert "Combined Reachable Asset Value Reduced**: 87.5%" in r_md.text
-    assert "Combined Disruption**: 50.0" in r_md.text
-    assert "Reachable Assets After Applied Set**: 2/15" in r_md.text
+    assert "Combined Reachable Asset Value Reduced**: 75.0%" in r_md.text
+    assert "Combined Disruption**: 40.6" in r_md.text
+    assert "Reachable Assets After Applied Set**: 5/15" in r_md.text
     assert "Isolate host: file-srv" in r_md.text
-    assert "Isolate host: ws-03" in r_md.text
+    assert "Block TCP/22: gateway → ws-03" in r_md.text
+    assert "Block TCP/22: ws-03 → admin-pc" in r_md.text
     assert "'action_type'" not in r_md.text
     assert "Dismissed False Positives" in r_md.text
 

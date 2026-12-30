@@ -14,7 +14,7 @@ from .config import ENABLE_ML, EVAL_REPORT_PATH, REPLAY_SPEED, REPLAY_TICK_SEC
 from .db import Database
 from .detection.ml_model import MLDetector
 from .detection.rules import RuleEngine
-from .incident import build_incident
+from .incident import build_incident, group_alerts
 from .models import Alert, AuthEvent, ContainmentTarget, Flow, SnapshotResponse
 from .replay import build_scenario
 from .report import render_markdown_report
@@ -118,6 +118,7 @@ class EngineState:
             base_edges=self.topo.raw_edges,
             incident=self.incident,
             alerts=self.alerts,
+            grouped_alerts=group_alerts(self.alerts),
             recent_flows=self.recent_flows,
             recent_auth=self.recent_auth,
         )

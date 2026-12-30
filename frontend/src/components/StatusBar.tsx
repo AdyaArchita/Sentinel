@@ -56,24 +56,24 @@ export function StatusBar({ snapshot, connected, onStart, onPause, onReset }: St
           <Shield className="w-4 h-4 text-cyan-300" />
         </div>
         <div>
-          <div className="text-sm font-bold tracking-wide text-white leading-tight">SENTINEL</div>
-          <div className="text-[10px] text-slate-400 uppercase tracking-wider leading-tight">
-            Cheapest way to stop this attack
+          <div className="text-sm font-bold text-slate-100 leading-tight">Sentinel</div>
+          <div className="text-[10px] text-slate-400 leading-tight">
+            Lab network incident response
           </div>
         </div>
       </div>
 
       {/* Prominent status sentence */}
       <div
-        className={`flex-1 max-w-2xl px-4 py-2 rounded-lg border flex items-center gap-2.5 text-sm font-semibold ${bannerClasses}`}
+        className={`flex-1 max-w-2xl px-3 py-2 border-l-4 flex items-center gap-2.5 text-base font-semibold ${bannerClasses}`}
       >
         <StatusIcon className="w-4 h-4 shrink-0" />
-        <span className="truncate">
+        <span className="leading-snug">
           {inc ? inc.status_sentence : 'Connecting to Sentinel engine...'}
         </span>
         {snapshot && (
-          <span className="ml-auto text-xs font-mono opacity-80 shrink-0">
-            t={snapshot.sim_time_sec.toFixed(1)}s · {snapshot.phase}
+          <span className="ml-auto text-xs font-normal tabular-nums shrink-0">
+            {snapshot.sim_time_sec.toFixed(1)} s, {snapshot.phase}
           </span>
         )}
       </div>
@@ -100,7 +100,7 @@ export function StatusBar({ snapshot, connected, onStart, onPause, onReset }: St
         {!isRunning ? (
           <button
             onClick={onStart}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-white text-xs font-semibold transition"
           >
             {replayStatus === 'completed' ? (
               <RotateCcw className="w-3.5 h-3.5" />
@@ -112,7 +112,7 @@ export function StatusBar({ snapshot, connected, onStart, onPause, onReset }: St
         ) : (
           <button
             onClick={onPause}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-white text-xs font-semibold transition"
           >
             <Pause className="w-3.5 h-3.5" /> Pause
           </button>

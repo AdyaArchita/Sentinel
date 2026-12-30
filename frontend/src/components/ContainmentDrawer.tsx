@@ -3,9 +3,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Layers,
-  ShieldAlert,
-  ShieldCheck,
   Undo2,
   X,
 } from 'lucide-react';
@@ -84,8 +81,8 @@ export function ContainmentDrawer({
       >
         <div className="px-4 py-2 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200 truncate">
-              Containment Planner — Exposure Reduced vs Work Disrupted
+            <h2 className="text-xs font-bold text-slate-200 truncate">
+              Ways to stop it
             </h2>
             {inc && inc.compromised_hosts.length > 0 && (
               <span className="hidden lg:inline text-[11px] text-slate-400 shrink-0">
@@ -120,160 +117,110 @@ export function ContainmentDrawer({
           </div>
         </div>
 
-        <div className={`flex-1 min-h-0 p-3 ${showMore ? 'overflow-y-auto' : 'overflow-hidden'}`}>
+        <div className={`flex-1 min-h-0 p-3 overflow-auto`}>
           {options.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-xs text-slate-500">
-              No compromised host yet — containment options appear automatically once reachability is assessed.
+            <div className="h-full flex items-center justify-center text-xs text-slate-400 text-center px-6">
+              {inc && inc.status_sentence.startsWith('Crown jewel already compromised')
+                ? 'Crown jewel already compromised — no protective DB plan available.'
+                : inc && inc.status_sentence === 'Already contained, no action needed'
+                  ? 'Already contained, no action needed.'
+                  : inc && inc.active_alert_ids.length > 0
+                    ? 'No containment offered yet: alerts are suspicious, unconfirmed. Sentinel only recommends containment once a host is confirmed compromised.'
+                    : 'No compromised host yet — containment options appear automatically once reachability is assessed.'}
             </div>
           ) : (
-            <div className={`grid grid-cols-3 gap-3 ${showMore ? 'auto-rows-[210px]' : 'h-full'}`}>
-              {visibleOptions.map((opt) => {
-                const safe = opt.protects_db && opt.stops_exfiltration;
-                return (
-                  <div
-                    key={opt.option_id}
-                    onMouseEnter={() => onHoverOption(opt)}
-                    onMouseLeave={() => onHoverOption(null)}
-                    className={`h-full rounded-lg border p-2.5 flex flex-col min-h-0 transition ${
-                      opt.applied
-                        ? 'bg-emerald-950/30 border-emerald-500'
-                        : opt.recommended
-                          ? 'bg-emerald-950/20 border-emerald-500/70 ring-1 ring-emerald-500/30'
-                          : safe
-                            ? 'bg-slate-900 border-slate-700 hover:border-cyan-500/60'
-                            : 'bg-rose-950/15 border-rose-900/80 hover:border-rose-500/60'
-                    }`}
-                  >
-                    <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
-                      <div className="flex items-center justify-between gap-2 shrink-0">
-                        <span
-                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
-                            opt.applied
-                              ? 'bg-emerald-500/25 text-emerald-200'
-                              : opt.recommended
-                                ? 'bg-emerald-500/20 text-emerald-300'
-                                : opt.protects_db
-                                  ? 'bg-slate-800 text-slate-200'
-                                  : 'bg-rose-500/20 text-rose-300'
-                          }`}
-                        >
-                          {opt.is_combination ? (
-                            <Layers className="w-3 h-3" />
-                          ) : opt.protects_db ? (
-                            <ShieldCheck className="w-3 h-3" />
-                          ) : (
-                            <ShieldAlert className="w-3 h-3" />
-                          )}
-                          {opt.applied
-                            ? 'APPLIED'
-                            : opt.recommended
-                              ? 'RECOMMENDED'
-                              : opt.protects_db
-                                ? 'PROTECTS DB'
-                                : 'DB AT RISK'}
-                        </span>
-                        <span className="text-[10px] text-slate-400">
-                          {opt.assets_still_reachable} of {opt.total_assets} hosts reachable
-                        </span>
+            <table className="w-full text-xs text-left tabular-nums">
+              <thead className="text-slate-400 border-b border-slate-700">
+                <tr>{['Action', 'Database', 'Data leak', 'Way in', 'Hosts reachable', 'Exposure cut', 'Disruption', ''].map((h) => (
+                  <th key={h} className="font-medium py-1 pr-3">{h}</th>))}</tr>
+              </thead>
+              <tbody>
+                {visibleOptions.map((opt) => {
+                  const recOpt = options.find((o) => o.recommended);
+                  const allGoalsMet = opt.protects_db && opt.stops_exfiltration && opt.cuts_inbound;
+                  const isHigherExpAlt =
+                    !opt.recommended &&
+                    !opt.applied &&
+                    opt.recommendation_reason.startsWith('Higher exposure cut');
+                  return (
+                  <tr key={opt.option_id}
+                    onMouseEnter={() => onHoverOption(opt)} onMouseLeave={() => onHoverOption(null)}
+                    onFocus={() => onHoverOption(opt)} onBlur={() => onHoverOption(null)}
+                    className={`border-b border-slate-800 align-top ${opt.recommended || opt.applied ? 'bg-emerald-950' : 'hover:bg-slate-900'}`}>
+                    <td className="py-2 px-2">
+                      <div className="font-semibold text-sm flex flex-wrap items-center gap-2">
+                        <span>{opt.label}</span>
+                        {allGoalsMet && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-900/70 text-emerald-200 border border-emerald-600/50">
+                            Containment goals met
+                          </span>
+                        )}
                       </div>
-
-                      <div className="text-xs font-semibold text-white leading-snug line-clamp-2 shrink-0">
-                        {opt.label}
+                      <div className="text-slate-400">
+                        {opt.applied
+                          ? 'Applied. '
+                          : opt.recommended
+                            ? 'Recommended. '
+                            : isHigherExpAlt
+                              ? 'Higher exposure cut alternative. '
+                              : ''}
+                        Breaks: {opt.broken_services.map((x) => x.service).join(', ') || 'nothing'}
                       </div>
-
-                      {!opt.applied && (
-                        <>
-                          <div className="flex flex-wrap gap-1 shrink-0">
-                            <span
-                              className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
-                                opt.protects_db
-                                  ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/60'
-                                  : 'bg-rose-950 text-rose-300 border border-rose-700/60'
-                              }`}
-                            >
-                              {opt.protects_db ? '✓ Protects DB' : '✗ DB reachable'}
-                            </span>
-                            <span
-                              className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
-                                opt.stops_exfiltration
-                                  ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/60'
-                                  : 'bg-amber-950 text-amber-300 border border-amber-700/60'
-                              }`}
-                            >
-                              {opt.stops_exfiltration ? '✓ Stops data leak' : '✗ Leak still open'}
-                            </span>
-                            <span
-                              className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
-                                opt.cuts_inbound
-                                  ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/60'
-                                  : 'bg-amber-950 text-amber-300 border border-amber-700/60'
-                              }`}
-                            >
-                              {opt.cuts_inbound ? '✓ Cuts inbound' : '✗ Inbound open'}
-                            </span>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-1.5 text-[11px] shrink-0">
-                            <div className="bg-slate-950/70 rounded px-2 py-1 border border-slate-800">
-                              <div className="text-[9px] text-slate-400 uppercase">Exposure reduced</div>
-                              <div className="font-bold text-cyan-300">{opt.risk_removed_pct.toFixed(0)}%</div>
-                            </div>
-                            <div className="bg-slate-950/70 rounded px-2 py-1 border border-slate-800">
-                              <div className="text-[9px] text-slate-400 uppercase">Work disrupted</div>
-                              <div className="font-bold text-amber-300">{opt.disruption_score.toFixed(1)}</div>
-                            </div>
-                          </div>
-
-                          <div className="text-[10px] text-slate-400 leading-tight line-clamp-1 shrink-0">
-                            Disrupts:{' '}
-                            {opt.broken_services.length > 0
-                              ? opt.broken_services.map((s) => s.service).join(', ')
-                              : 'None'}
-                          </div>
-                        </>
-                      )}
-                      {opt.applied && opt.recommendation_reason && (
-                        <div className="text-[11px] text-emerald-300/90 leading-snug">
-                          {opt.recommendation_reason}
+                      {allGoalsMet && opt.reachable_host_ids.length > 0 && (
+                        <div className="text-[11px] text-slate-300 mt-0.5">
+                          Still reachable: {opt.reachable_host_ids.join(', ')}
                         </div>
                       )}
-                    </div>
-
-                    <button
-                      disabled={opt.applied}
-                      onClick={() => openApproveDialog(opt)}
-                      className={`mt-2 shrink-0 w-full py-1.5 rounded text-xs font-semibold transition ${
-                        opt.applied
-                          ? 'bg-emerald-900/50 text-emerald-300 cursor-default'
-                          : opt.recommended
-                            ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                            : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
-                      }`}
-                    >
-                      {opt.applied ? 'Approved & Applied' : 'Approve'}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+                      {isHigherExpAlt && recOpt && (
+                        <div className="text-[11px] text-amber-200/90 mt-1 border-l-2 border-amber-500/60 pl-2">
+                          Disruption: Recommended <strong>{recOpt.disruption_score.toFixed(1)}</strong> vs Isolate-All {opt.disruption_score.toFixed(1)}
+                          {' · '}Exposure cut: Recommended <strong>{recOpt.risk_removed_pct.toFixed(0)}%</strong> vs Isolate-All {opt.risk_removed_pct.toFixed(0)}%
+                          {recOpt.risk_removed_pct < opt.risk_removed_pct ? ' (Recommended is worse)' : ''}
+                          {' · '}Reach: Recommended <strong>{recOpt.assets_still_reachable}/{recOpt.total_assets}</strong> vs Isolate-All {opt.assets_still_reachable}/{opt.total_assets}
+                          {recOpt.assets_still_reachable > opt.assets_still_reachable ? ' (Recommended is worse)' : ''}
+                        </div>
+                      )}
+                      {opt.recommendation_reason && (
+                        <div className="text-slate-300/90 text-[11px] mt-0.5">
+                          Why: {opt.recommendation_reason}
+                        </div>
+                      )}
+                    </td>
+                    {[[opt.protects_db, 'Protected', 'Reachable'], [opt.stops_exfiltration, 'Exfiltration path: Blocked', 'Exfiltration path: Open'], [opt.cuts_inbound, 'Closed', 'Open']].map(([ok, yes, no], i) => (
+                      <td key={i} className={`py-2 pr-3 ${ok ? 'text-emerald-300' : 'text-rose-300 font-semibold'}`}>{ok ? yes : no}</td>
+                    ))}
+                    <td className="py-2 pr-3">{opt.assets_still_reachable} of {opt.total_assets}</td>
+                    <td className="py-2 pr-3">{opt.risk_removed_pct.toFixed(0)}%</td>
+                    <td className="py-2 pr-3">{opt.disruption_score.toFixed(1)}</td>
+                    <td className="py-2 pr-2 text-right">
+                      <button disabled={opt.applied} onClick={() => openApproveDialog(opt)}
+                        className={`px-3 py-1 border border-slate-100 font-medium disabled:opacity-40 ${opt.recommended ? 'bg-slate-100 text-white' : ''}`}>
+                        {opt.applied ? 'Applied' : 'Approve'}
+                      </button>
+                    </td>
+                  </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           )}
         </div>
       </section>
 
       {/* Confirmation modal with Before / After */}
       {pendingOption && inc && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-xl border border-slate-700 bg-slate-900 p-4 shadow-2xl space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-300">
-                  Confirm Simulated Action
+                <div className="text-[10px] font-bold text-cyan-300">
+                  Confirm simulated action
                 </div>
-                <h3 className="text-sm font-bold text-white mt-0.5">{pendingOption.label}</h3>
+                <h3 className="text-sm font-bold text-slate-100 mt-0.5">{pendingOption.label}</h3>
               </div>
               <button
                 onClick={cancelApproveDialog}
-                className="text-slate-400 hover:text-white"
+                className="text-slate-400 hover:text-slate-100"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -281,16 +228,13 @@ export function ContainmentDrawer({
 
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="rounded-lg border border-slate-700 bg-slate-950 p-2.5 space-y-1">
-                <div className="text-[10px] font-bold uppercase text-slate-400">Before</div>
+                <div className="text-[10px] font-bold text-slate-400">Before</div>
                 <div>
                   DB: {inc.crown_jewel_reachable ? <span className="text-rose-300 font-semibold">At risk</span> : <span className="text-emerald-300 font-semibold">Protected</span>}
                 </div>
-                <div>
-                  Exposure reduced: <span className="text-slate-300">0%</span>
-                </div>
               </div>
               <div className="rounded-lg border border-cyan-700/60 bg-cyan-950/30 p-2.5 space-y-1">
-                <div className="text-[10px] font-bold uppercase text-cyan-300">After</div>
+                <div className="text-[10px] font-bold text-cyan-300">After</div>
                 <div>
                   DB:{' '}
                   {pendingOption.protects_db ? (
@@ -302,13 +246,13 @@ export function ContainmentDrawer({
                 <div>
                   Data leak:{' '}
                   {pendingOption.stops_exfiltration ? (
-                    <span className="text-emerald-300 font-semibold">Stopped</span>
+                    <span className="text-emerald-300 font-semibold">Exfiltration path: Blocked</span>
                   ) : (
-                    <span className="text-amber-300 font-semibold">Still open</span>
+                    <span className="text-amber-300 font-semibold">Exfiltration path: Open</span>
                   )}
                 </div>
                 <div>
-                  Hosts reachable: <span className="text-white font-semibold">{pendingOption.assets_still_reachable} of {pendingOption.total_assets}</span>
+                  Hosts reachable: <span className="text-slate-100 font-semibold">{pendingOption.assets_still_reachable} of {pendingOption.total_assets}</span>
                 </div>
                 <div>
                   Exposure reduced: <span className="text-cyan-300 font-semibold">{pendingOption.risk_removed_pct.toFixed(0)}%</span>
@@ -340,9 +284,9 @@ export function ContainmentDrawer({
               <button
                 disabled={submitting}
                 onClick={confirmApprove}
-                className="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white disabled:opacity-50"
+                className="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-slate-100 disabled:opacity-50"
               >
-                {submitting ? 'Applying...' : 'Apply & Re-simulate'}
+                {submitting ? 'Applying...' : 'Apply action'}
               </button>
             </div>
           </div>

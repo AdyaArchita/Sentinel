@@ -82,14 +82,14 @@ export function NetworkGraph({ snapshot, previewOption }: NetworkGraphProps) {
           selector: 'node',
           style: {
             label: 'data(label)',
-            color: '#e2e8f0',
+            color: '#171717',
             'font-size': NODE_FONT_SIZE,
             'font-weight': 600,
             'text-valign': 'bottom',
             'text-margin-y': 6,
-            'background-color': '#1e293b',
+            'background-color': '#ffffff',
             'border-width': 2,
-            'border-color': '#475569',
+            'border-color': '#737373',
             width: 34,
             height: 34,
             'z-index': 4,
@@ -99,20 +99,20 @@ export function NetworkGraph({ snapshot, previewOption }: NetworkGraphProps) {
           selector: 'node[role = "crown_jewel"]',
           style: {
             shape: 'hexagon',
-            'background-color': '#422006',
-            'border-color': '#f59e0b',
+            'background-color': '#fef3c7',
+            'border-color': '#b45309',
             'border-width': 3,
             width: 44,
             height: 44,
-            color: '#fde68a',
+            color: '#78350f',
           },
         },
         {
           selector: 'node[role = "gateway"]',
           style: {
             shape: 'diamond',
-            'background-color': '#0f172a',
-            'border-color': '#38bdf8',
+            'background-color': '#ffffff',
+            'border-color': '#525252',
             width: 38,
             height: 38,
           },
@@ -128,18 +128,18 @@ export function NetworkGraph({ snapshot, previewOption }: NetworkGraphProps) {
         {
           selector: 'node[compromised = "true"]',
           style: {
-            'background-color': '#4c0519',
-            'border-color': '#f43f5e',
+            'background-color': '#fee2e2',
+            'border-color': '#dc2626',
             'border-width': 3.5,
-            color: '#fecdd3',
+            color: '#991b1b',
           },
         },
         {
           selector: 'edge[kind = "base"]',
           style: {
             width: 1.2,
-            'line-color': '#1e293b',
-            'target-arrow-color': '#334155',
+            'line-color': '#d4d4d4',
+            'target-arrow-color': '#d4d4d4',
             'target-arrow-shape': 'triangle',
             'arrow-scale': 0.65,
             'curve-style': 'bezier',
@@ -152,21 +152,21 @@ export function NetworkGraph({ snapshot, previewOption }: NetworkGraphProps) {
           style: {
             width: 3.5,
             'line-style': 'solid',
-            'line-color': '#f43f5e',
-            'target-arrow-color': '#f43f5e',
+            'line-color': '#dc2626',
+            'target-arrow-color': '#dc2626',
             'target-arrow-shape': 'triangle',
             'arrow-scale': 1.0,
             'curve-style': 'bezier',
             label: 'data(label)',
-            color: '#fecdd3',
+            color: '#991b1b',
             'font-size': EDGE_FONT_SIZE,
             'font-weight': 700,
             'text-margin-y': -16,
-            'text-background-color': '#020617',
+            'text-background-color': '#fafafa',
             'text-background-opacity': 0.96,
             'text-background-padding': '3px',
             'text-border-width': 1,
-            'text-border-color': '#f43f5e',
+            'text-border-color': '#dc2626',
             'text-border-opacity': 0.55,
             'z-index': 10,
           },
@@ -198,8 +198,8 @@ export function NetworkGraph({ snapshot, previewOption }: NetworkGraphProps) {
             width: 2.2,
             'line-style': 'dashed',
             'line-dash-pattern': [7, 5],
-            'line-color': '#f59e0b',
-            'target-arrow-color': '#f59e0b',
+            'line-color': '#b45309',
+            'target-arrow-color': '#b45309',
             'target-arrow-shape': 'vee',
             'arrow-scale': 0.85,
             'curve-style': 'bezier',
@@ -213,8 +213,8 @@ export function NetworkGraph({ snapshot, previewOption }: NetworkGraphProps) {
             width: 4.5,
             'line-style': 'dashed',
             'line-dash-pattern': [4, 4],
-            'line-color': '#22d3ee',
-            'target-arrow-color': '#22d3ee',
+            'line-color': '#2563eb',
+            'target-arrow-color': '#2563eb',
             'z-index': 15,
             opacity: 1,
           },
@@ -224,7 +224,7 @@ export function NetworkGraph({ snapshot, previewOption }: NetworkGraphProps) {
           style: {
             width: 1.5,
             'line-style': 'dotted',
-            'line-color': '#334155',
+            'line-color': '#d4d4d4',
             'target-arrow-shape': 'none',
             opacity: 0.35,
           },
@@ -321,9 +321,10 @@ export function NetworkGraph({ snapshot, previewOption }: NetworkGraphProps) {
       });
     }
 
+    const first = cy.elements().length === 0;
     cy.elements().remove();
     cy.add(elements);
-    cy.fit(undefined, FIT_PADDING);
+    if (first) cy.fit(undefined, FIT_PADDING);
     const z = cy.zoom();
     if (containerRef.current) {
       containerRef.current.dataset.zoom = z.toFixed(3);
@@ -357,7 +358,7 @@ export function NetworkGraph({ snapshot, previewOption }: NetworkGraphProps) {
       {totalPredicted > 3 && (
         <button
           onClick={() => setShowAllPaths((v) => !v)}
-          className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-amber-200 transition backdrop-blur"
+          className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-amber-200 transition"
         >
           {showAllPaths ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
           {showAllPaths ? 'Top 3 predicted paths' : `Show all paths (${totalPredicted})`}
@@ -366,34 +367,34 @@ export function NetworkGraph({ snapshot, previewOption }: NetworkGraphProps) {
 
       {/* Hover preview indicator */}
       {previewOption && (
-        <div className="absolute top-3 left-3 bg-cyan-950/90 border border-cyan-400/50 rounded-lg px-3 py-1.5 text-[11px] text-cyan-100 backdrop-blur">
+        <div className="absolute top-3 left-3 bg-cyan-950/90 border border-cyan-500/50 rounded-lg px-3 py-1.5 text-[11px] text-cyan-100">
           Previewing cut for: <strong>{previewOption.label}</strong>
         </div>
       )}
 
       {/* Legend */}
-      <div className="absolute bottom-3 left-3 bg-slate-900/90 border border-slate-700/80 rounded-lg px-3 py-2 text-[11px] text-slate-300 space-y-1 backdrop-blur">
-        <div className="font-semibold text-slate-200 uppercase tracking-wider text-[10px]">
-          Graph Legend
+      <div className="absolute bottom-3 left-3 bg-slate-900/90 border border-slate-700/80 rounded-lg px-3 py-2 text-[11px] text-slate-300 space-y-1">
+        <div className="font-semibold text-slate-200 text-[10px]">
+          Lines
         </div>
         <div className="flex items-center gap-2">
           <span className="inline-block w-6 h-0 border-t-[3px] border-solid border-rose-500" />
-          <span>Observed attack (solid)</span>
+          <span>Seen attack</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="inline-block w-6 h-0 border-t-2 border-dashed border-amber-400" />
-          <span>Predicted path (dashed)</span>
+          <span>Possible next step</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="inline-block w-6 h-0 border-t-[3px] border-dashed border-cyan-400" />
-          <span>Preview cut (hover option)</span>
+          <span className="inline-block w-6 h-0 border-t-[3px] border-dashed border-cyan-500" />
+          <span>Would be cut</span>
         </div>
       </div>
 
       {/* Empty state hint */}
       {snapshot && snapshot.replay_status === 'idle' && snapshot.alerts.length === 0 && !previewOption && (
         <div className="absolute top-3 left-3 bg-slate-900/90 border border-cyan-500/30 rounded-lg px-3 py-1.5 text-xs text-cyan-200">
-          Click <strong className="text-white">Start</strong> to stream the lab replay.
+          Click <strong className="text-slate-100">Start</strong> to stream the lab replay.
         </div>
       )}
     </div>

@@ -101,12 +101,14 @@ def test_approving_non_protective_action_changes_later_scores_and_excludes_from_
     assert after_svc_backup.disruption_score < initial_svc_backup.disruption_score
     assert all(bs.service != "Nightly DB Export Job" for bs in after_svc_backup.broken_services)
 
-    # 4. Now a single action (Block admin-pc -> student-db:5432) suffices and is recommended!
+    # 4. Now protecting DB costs only 9.4 disruption (Block admin-pc -> student-db:5432,
+    #    optionally paired with zero-disruption Block ws-03 -> ws-04:22 which raises exposure reduction from 25% to 30%).
     rec = next((o for o in after if o.recommended), None)
     assert rec is not None
-    assert rec.option_id == "opt-block-admin-pc-student-db-5432"
-    assert rec.is_combination is False
-    assert "lowest disruption among the options evaluated" in rec.recommendation_reason.lower()
+    assert rec.disruption_score == 9.4
+    assert rec.protects_db is True
+    assert any(t.action_type == "block_connection" and t.src == "admin-pc" and t.dst == "student-db" for t in rec.targets)
+    assert "lowest disruption among plans of up to 3 actions" in rec.recommendation_reason.lower()
 
 
 def test_approving_protective_combination_leaves_no_new_recommendation() -> None:
@@ -182,5 +184,157 @@ def test_planner_offers_inbound_block_and_cuts_inbound_access() -> None:
     assert not g_after.has_edge("gateway", "ws-03")
 
 
+def test_demo_recommends_40_6_plan_blocking_all_three_paths() -> None:
+    topo = Topology.load()
+    opts = plan_containment(
+        topo,
+        ["ws-03", "file-srv"],
+        exfil_sources=["file-srv"],
+        inbound_edges=[("gateway", "ws-03")],
+    )
+    rec = next(o for o in opts if o.recommended)
+    assert rec.disruption_score == 40.6
+    assert rec.risk_removed_pct == 75.0
+    assert rec.assets_still_reachable == 5
+    assert rec.protects_db is True
+    assert rec.stops_exfiltration is True
+    assert rec.cuts_inbound is True
+    assert len(rec.targets) == 3
+
+    g_after = topo.apply_actions(rec.targets)
+    assert not g_after.has_edge("gateway", "ws-03")
+    assert not g_after.has_edge("ws-03", "admin-pc")
+    assert "file-srv" not in g_after or all(not g_after.has_edge("file-srv", n) for n in g_after.nodes)
 
 
+def test_no_full_blocker_up_to_size_3_is_cheaper_than_recommendation() -> None:
+    from itertools import combinations
+    from backend.app.containment import _candidate_single_targets, _evaluate_targets
+
+    topo = Topology.load()
+    comp = ["ws-03", "file-srv"]
+    exfil = ["file-srv"]
+    inb = [("gateway", "ws-03")]
+    opts = plan_containment(topo, comp, exfil_sources=exfil, inbound_edges=inb)
+    rec = next(o for o in opts if o.recommended)
+
+    singles = _candidate_single_targets(topo, comp, [], inb)
+    for r in (1, 2, 3):
+        for combo in combinations(singles, r):
+            cand = _evaluate_targets(
+                topo,
+                comp,
+                [],
+                [c[2] for c in combo],
+                "chk",
+                "chk",
+                "combination" if r > 1 else combo[0][2].action_type,
+                exfil,
+                inb,
+            )
+            if cand.protects_db and cand.stops_exfiltration and cand.cuts_inbound:
+                assert cand.disruption_score >= rec.disruption_score
+
+
+def test_damage_control_when_no_1_to_3_action_plan_stops_exfiltration() -> None:
+    from backend.app.incident import build_incident
+    from backend.app.models import Alert
+
+    # Test-only topology: 4 compromised hosts (including crown jewel student-db),
+    # each with its own independent unauthenticated edge to gateway -> no 1-3 action
+    # plan can cut all 4 outbound exfiltration paths.
+    test_topo = Topology(
+        {
+            "name": "Test Unstoppable Exfil Topology",
+            "crown_jewel": "student-db",
+            "hosts": [
+                {"id": "gateway", "label": "GW", "role": "gateway", "ip": "10.0.0.1", "asset_value": 2, "zone": "edge"},
+                {"id": "student-db", "label": "DB", "role": "crown_jewel", "ip": "10.0.0.2", "asset_value": 10, "zone": "restricted"},
+                {"id": "h1", "label": "H1", "role": "server", "ip": "10.0.0.3", "asset_value": 2, "zone": "internal"},
+                {"id": "h2", "label": "H2", "role": "server", "ip": "10.0.0.4", "asset_value": 2, "zone": "internal"},
+                {"id": "h3", "label": "H3", "role": "server", "ip": "10.0.0.5", "asset_value": 2, "zone": "internal"},
+            ],
+            "accounts": [],
+            "edges": [
+                {"src": "student-db", "dst": "gateway", "port": 443, "protocol": 6, "label": "HTTPS", "requires_account": None},
+                {"src": "h1", "dst": "gateway", "port": 443, "protocol": 6, "label": "HTTPS", "requires_account": None},
+                {"src": "h2", "dst": "gateway", "port": 443, "protocol": 6, "label": "HTTPS", "requires_account": None},
+                {"src": "h3", "dst": "gateway", "port": 443, "protocol": 6, "label": "HTTPS", "requires_account": None},
+            ],
+            "services": [
+                {"id": "s1", "name": "DB Egress", "host": "student-db", "criticality": 2, "edges": [["student-db", "gateway", 443]]},
+                {"id": "s2", "name": "H1 Egress", "host": "h1", "criticality": 1, "edges": [["h1", "gateway", 443]]},
+                {"id": "s3", "name": "H2 Egress", "host": "h2", "criticality": 1, "edges": [["h2", "gateway", 443]]},
+                {"id": "s4", "name": "H3 Egress", "host": "h3", "criticality": 1, "edges": [["h3", "gateway", 443]]},
+            ],
+        }
+    )
+
+    alerts = []
+    for idx, h in enumerate(("student-db", "h1", "h2", "h3")):
+        alerts.append(
+            Alert(
+                alert_id=f"a-bf-{idx}",
+                event_ids=[f"e-bf-{idx}"],
+                sim_time_sec=float(idx + 1),
+                layer="rule",
+                detector="repeated_logins_success",
+                severity="critical",
+                confidence=None,
+                title=f"Compromised {h}",
+                src_host="gateway",
+                dst_host=h,
+                username="admin",
+                mitre_id="T1110.001",
+                data_origin="scripted",
+                explanation="test",
+                raw_evidence={"prior_failures": 5},
+            )
+        )
+        alerts.append(
+            Alert(
+                alert_id=f"a-ex-{idx}",
+                event_ids=[f"e-ex-{idx}"],
+                sim_time_sec=float(idx + 10),
+                layer="rule",
+                detector="unusual_outbound_volume",
+                severity="critical",
+                confidence=None,
+                title=f"Exfil from {h}",
+                src_host=h,
+                dst_host="gateway",
+                mitre_id="T1048",
+                data_origin="scripted",
+                explanation="test",
+                raw_evidence={"dst_port": 443},
+            )
+        )
+
+    inc = build_incident(test_topo, alerts, [])
+    assert inc.status == "open"
+    assert inc.status != "contained"
+    assert "stopped" not in inc.status_sentence.lower()
+    assert "contained" not in inc.status_sentence.lower()
+    assert len(inc.containment_options) > 0
+    assert all(not o.recommended for o in inc.containment_options)
+    assert all(not o.stops_exfiltration for o in inc.containment_options)
+    assert any("does not claim the data leak is stopped" in o.recommendation_reason.lower() for o in inc.containment_options)
+
+
+
+
+
+
+
+
+def test_extended_plan_is_cheaper_and_meets_all_goals() -> None:
+    topo = Topology.load()
+    options = plan_containment(
+        topo, ["ws-03", "file-srv"], exfil_sources=["file-srv"], inbound_edges=[("gateway", "ws-03")]
+    )
+    rec = next(o for o in options if o.recommended)
+    ext = next(o for o in options if o.recommendation_reason.startswith("Least disruption"))
+    assert len(rec.targets) <= 3 < len(ext.targets)
+    assert ext.disruption_score < rec.disruption_score
+    assert ext.protects_db and ext.stops_exfiltration and ext.cuts_inbound
+    assert options.index(ext) < 3  # visible in the UI without "show more"
