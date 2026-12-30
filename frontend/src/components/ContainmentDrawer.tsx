@@ -41,7 +41,7 @@ export function ContainmentDrawer({ snapshot, onApprove }: ContainmentDrawerProp
             return (
               <div
                 key={opt.option_id}
-                className={`w-[285px] shrink-0 rounded-lg border p-3 flex flex-col justify-between transition ${
+                className={`${opt.recommended ? 'w-[500px]' : 'w-[285px]'} h-full shrink-0 rounded-lg border p-2.5 flex flex-col min-h-0 transition ${
                   opt.applied
                     ? 'bg-emerald-950/30 border-emerald-500'
                     : opt.recommended
@@ -51,8 +51,8 @@ export function ContainmentDrawer({ snapshot, onApprove }: ContainmentDrawerProp
                         : 'bg-rose-950/15 border-rose-900/80'
                 }`}
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
+                <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
+                  <div className="flex items-center justify-between gap-2 shrink-0">
                     <span
                       className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
                         opt.applied
@@ -84,13 +84,13 @@ export function ContainmentDrawer({ snapshot, onApprove }: ContainmentDrawerProp
                     </span>
                   </div>
 
-                  <div className="text-xs font-semibold text-white leading-snug line-clamp-2">
+                  <div className="text-xs font-semibold text-white leading-snug shrink-0">
                     {opt.label}
                   </div>
 
                   {!opt.applied && (
                     <>
-                      <div className="grid grid-cols-2 gap-1.5 text-[11px] pt-1">
+                      <div className="grid grid-cols-2 gap-1.5 text-[11px] shrink-0">
                         <div className="bg-slate-950/70 rounded px-2 py-1 border border-slate-800">
                           <div className="text-[9px] text-slate-400 uppercase leading-tight">Reachable asset value reduced</div>
                           <div className="font-bold text-cyan-300">{opt.risk_removed_pct.toFixed(1)}%</div>
@@ -101,7 +101,7 @@ export function ContainmentDrawer({ snapshot, onApprove }: ContainmentDrawerProp
                         </div>
                       </div>
 
-                      <div className="text-[10px] text-slate-400 leading-tight line-clamp-2">
+                      <div className="text-[10px] text-slate-400 leading-tight line-clamp-2 shrink-0">
                         Breaks:{' '}
                         {opt.broken_services.length > 0
                           ? opt.broken_services.map((s) => s.service).join(', ')
@@ -110,7 +110,7 @@ export function ContainmentDrawer({ snapshot, onApprove }: ContainmentDrawerProp
                     </>
                   )}
                   {opt.recommendation_reason && (opt.recommended || opt.applied) && (
-                    <div className="text-[10px] text-emerald-300/90 leading-tight line-clamp-3">
+                    <div className="text-[10px] text-emerald-300/95 leading-snug">
                       {opt.recommendation_reason}
                     </div>
                   )}
@@ -119,7 +119,7 @@ export function ContainmentDrawer({ snapshot, onApprove }: ContainmentDrawerProp
                 <button
                   disabled={opt.applied}
                   onClick={() => onApprove(opt.option_id)}
-                  className={`mt-2 w-full py-1.5 rounded text-xs font-semibold transition ${
+                  className={`mt-2 shrink-0 w-full py-1.5 rounded text-xs font-semibold transition ${
                     opt.applied
                       ? 'bg-emerald-900/50 text-emerald-300 cursor-default'
                       : opt.recommended

@@ -39,15 +39,16 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
           style: {
             label: 'data(label)',
             color: '#e2e8f0',
-            'font-size': 10,
+            'font-size': 12,
             'font-weight': 600,
             'text-valign': 'bottom',
-            'text-margin-y': 5,
+            'text-margin-y': 6,
             'background-color': '#1e293b',
             'border-width': 2,
             'border-color': '#475569',
             width: 34,
             height: 34,
+            'z-index': 4,
           },
         },
         {
@@ -99,6 +100,7 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
             'arrow-scale': 0.65,
             'curve-style': 'bezier',
             opacity: 0.7,
+            'z-index': 1,
           },
         },
         {
@@ -112,12 +114,38 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
             'arrow-scale': 1.0,
             'curve-style': 'bezier',
             label: 'data(label)',
-            color: '#fda4af',
-            'font-size': 9,
-            'text-margin-y': -10,
+            color: '#fecdd3',
+            'font-size': 11,
+            'font-weight': 700,
+            'text-margin-y': -14,
             'text-background-color': '#020617',
-            'text-background-opacity': 0.9,
-            'text-background-padding': '2px',
+            'text-background-opacity': 0.96,
+            'text-background-padding': '3px',
+            'text-border-width': 1,
+            'text-border-color': '#f43f5e',
+            'text-border-opacity': 0.55,
+            'z-index': 10,
+          },
+        },
+        {
+          selector: 'edge[source = "file-srv"][target = "gateway"]',
+          style: {
+            'curve-style': 'unbundled-bezier',
+            'control-point-distances': [105],
+            'control-point-weights': [0.5],
+            'text-margin-y': 14,
+          },
+        },
+        {
+          selector: 'edge[source = "file-srv"][target = "student-db"]',
+          style: {
+            'text-margin-y': 16,
+          },
+        },
+        {
+          selector: 'edge[source = "ws-03"][target = "file-srv"]',
+          style: {
+            'text-margin-y': -16,
           },
         },
         {
@@ -131,7 +159,8 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
             'target-arrow-shape': 'vee',
             'arrow-scale': 0.85,
             'curve-style': 'bezier',
-            opacity: 0.9,
+            opacity: 0.88,
+            'z-index': 2,
           },
         },
         {
@@ -228,7 +257,7 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
 
     cy.elements().remove();
     cy.add(elements);
-    cy.fit(undefined, 52);
+    cy.fit(undefined, 56);
   }, [snapshot]);
 
   useEffect(() => {
@@ -236,7 +265,7 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
     if (!el) return;
     const observer = new ResizeObserver(() => {
       cyRef.current?.resize();
-      cyRef.current?.fit(undefined, 52);
+      cyRef.current?.fit(undefined, 56);
     });
     observer.observe(el);
     return () => observer.disconnect();
