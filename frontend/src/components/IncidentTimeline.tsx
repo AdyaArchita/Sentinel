@@ -148,7 +148,7 @@ export function IncidentTimeline({
     .filter((a): a is Alert => Boolean(a));
 
   return (
-    <aside className="w-[360px] shrink-0 border-l border-slate-800 bg-slate-950 flex flex-col h-full overflow-hidden">
+    <aside className="w-[310px] xl:w-[330px] 2xl:w-[360px] shrink-0 border-l border-slate-800 bg-slate-950 flex flex-col h-full overflow-hidden">
       <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
         <div>
           <h2 className="text-xs font-bold text-slate-200">

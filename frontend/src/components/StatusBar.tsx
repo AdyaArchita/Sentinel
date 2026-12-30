@@ -49,9 +49,9 @@ export function StatusBar({ snapshot, connected, onStart, onPause, onReset }: St
         : 'Start';
 
   return (
-    <header className="h-16 shrink-0 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between gap-4">
+    <header className="h-16 shrink-0 border-b border-slate-800 bg-slate-950 px-3 xl:px-4 flex items-center justify-between gap-2 xl:gap-4 min-w-0 overflow-hidden">
       {/* Brand */}
-      <div className="flex items-center gap-2.5 shrink-0">
+      <div className="flex items-center gap-2 shrink-0">
         <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center">
           <Shield className="w-4 h-4 text-cyan-300" />
         </div>
@@ -65,21 +65,21 @@ export function StatusBar({ snapshot, connected, onStart, onPause, onReset }: St
 
       {/* Prominent status sentence */}
       <div
-        className={`flex-1 max-w-2xl px-3 py-2 border-l-4 flex items-center gap-2.5 text-base font-semibold ${bannerClasses}`}
+        className={`flex-1 min-w-0 max-w-xl 2xl:max-w-2xl px-2.5 xl:px-3 py-1.5 xl:py-2 border-l-4 flex items-center gap-2 text-xs xl:text-sm 2xl:text-base font-semibold ${bannerClasses}`}
       >
         <StatusIcon className="w-4 h-4 shrink-0" />
-        <span className="leading-snug">
+        <span className="leading-snug truncate" title={inc ? inc.status_sentence : undefined}>
           {inc ? inc.status_sentence : 'Connecting to Sentinel engine...'}
         </span>
         {snapshot && (
-          <span className="ml-auto text-xs font-normal tabular-nums shrink-0">
+          <span className="ml-auto text-[11px] xl:text-xs font-normal tabular-nums shrink-0">
             {snapshot.sim_time_sec.toFixed(1)} s, {snapshot.phase}
           </span>
         )}
       </div>
 
       {/* Controls & Status Badges */}
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
         <span
           className={`hidden xl:inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] border ${
             snapshot?.ml_model_loaded

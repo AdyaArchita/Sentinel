@@ -117,7 +117,7 @@ export function ContainmentDrawer({
           </div>
         </div>
 
-        <div className={`flex-1 min-h-0 p-3 overflow-auto`}>
+        <div className="flex-1 min-h-0 px-3 py-2 overflow-y-auto overflow-x-auto">
           {options.length === 0 ? (
             <div className="h-full flex items-center justify-center text-xs text-slate-400 text-center px-6">
               {inc && inc.status_sentence.startsWith('Crown jewel already compromised')
@@ -129,10 +129,18 @@ export function ContainmentDrawer({
                     : 'No compromised host yet — containment options appear automatically once reachability is assessed.'}
             </div>
           ) : (
-            <table className="w-full text-xs text-left tabular-nums">
+            <table className="w-full text-[11px] xl:text-xs text-left tabular-nums table-fixed">
               <thead className="text-slate-400 border-b border-slate-700">
-                <tr>{['Action', 'Database', 'Data leak', 'Way in', 'Hosts reachable', 'Exposure cut', 'Disruption', ''].map((h) => (
-                  <th key={h} className="font-medium py-1 pr-3">{h}</th>))}</tr>
+                <tr>
+                  <th className="font-medium py-1 pr-2 w-[40%] xl:w-[44%]">Action</th>
+                  <th className="font-medium py-1 pr-2 w-[9%]">Database</th>
+                  <th className="font-medium py-1 pr-2 w-[13%]">Data leak</th>
+                  <th className="font-medium py-1 pr-2 w-[6%]">Way in</th>
+                  <th className="font-medium py-1 pr-2 w-[8%]">Hosts reachable</th>
+                  <th className="font-medium py-1 pr-2 w-[8%]">Exposure cut</th>
+                  <th className="font-medium py-1 pr-2 w-[8%]">Disruption</th>
+                  <th className="font-medium py-1 pr-1 w-[8%]"></th>
+                </tr>
               </thead>
               <tbody>
                 {visibleOptions.map((opt) => {
@@ -147,8 +155,8 @@ export function ContainmentDrawer({
                     onMouseEnter={() => onHoverOption(opt)} onMouseLeave={() => onHoverOption(null)}
                     onFocus={() => onHoverOption(opt)} onBlur={() => onHoverOption(null)}
                     className={`border-b border-slate-800 align-top ${opt.recommended || opt.applied ? 'bg-emerald-950' : 'hover:bg-slate-900'}`}>
-                    <td className="py-2 px-2">
-                      <div className="font-semibold text-sm flex flex-wrap items-center gap-2">
+                    <td className="py-2 px-2 break-words">
+                      <div className="font-semibold text-xs xl:text-sm flex flex-wrap items-center gap-1.5">
                         <span>{opt.label}</span>
                         {allGoalsMet && (
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-900/70 text-emerald-200 border border-emerald-600/50">
@@ -187,14 +195,14 @@ export function ContainmentDrawer({
                       )}
                     </td>
                     {[[opt.protects_db, 'Protected', 'Reachable'], [opt.stops_exfiltration, 'Exfiltration path: Blocked', 'Exfiltration path: Open'], [opt.cuts_inbound, 'Closed', 'Open']].map(([ok, yes, no], i) => (
-                      <td key={i} className={`py-2 pr-3 ${ok ? 'text-emerald-300' : 'text-rose-300 font-semibold'}`}>{ok ? yes : no}</td>
+                      <td key={i} className={`py-2 pr-2 break-words ${ok ? 'text-emerald-300' : 'text-rose-300 font-semibold'}`}>{ok ? yes : no}</td>
                     ))}
-                    <td className="py-2 pr-3">{opt.assets_still_reachable} of {opt.total_assets}</td>
-                    <td className="py-2 pr-3">{opt.risk_removed_pct.toFixed(0)}%</td>
-                    <td className="py-2 pr-3">{opt.disruption_score.toFixed(1)}</td>
-                    <td className="py-2 pr-2 text-right">
+                    <td className="py-2 pr-2 whitespace-nowrap">{opt.assets_still_reachable} of {opt.total_assets}</td>
+                    <td className="py-2 pr-2 whitespace-nowrap">{opt.risk_removed_pct.toFixed(0)}%</td>
+                    <td className="py-2 pr-2 whitespace-nowrap">{opt.disruption_score.toFixed(1)}</td>
+                    <td className="py-2 pr-1 text-right whitespace-nowrap">
                       <button disabled={opt.applied} onClick={() => openApproveDialog(opt)}
-                        className={`px-3 py-1 border border-slate-100 font-medium disabled:opacity-40 ${opt.recommended ? 'bg-slate-100 text-white' : ''}`}>
+                        className={`px-2.5 py-1 border border-slate-100 font-medium disabled:opacity-40 ${opt.recommended ? 'bg-slate-100 text-white' : ''}`}>
                         {opt.applied ? 'Applied' : 'Approve'}
                       </button>
                     </td>

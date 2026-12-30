@@ -22,7 +22,7 @@ export default function App() {
   } = useReplay();
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-slate-950 text-slate-100 overflow-hidden">
+    <div className="h-screen w-full flex flex-col bg-slate-950 text-slate-100 overflow-hidden">
       <StatusBar
         snapshot={snapshot}
         connected={connected}
