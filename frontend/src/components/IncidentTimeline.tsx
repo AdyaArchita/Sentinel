@@ -82,7 +82,9 @@ function AlertRow({
                 {alert.data_origin}
               </span>
               <span className="text-[10px] text-slate-400 font-mono">
-                {alert.confidence !== null ? `${Math.round(alert.confidence * 100)}%` : 'evidence-only'}
+                {alert.confidence !== null
+                  ? `model score for this flow: ${Math.round(alert.confidence * 100)}%`
+                  : 'evidence-only'}
               </span>
             </div>
           </div>
