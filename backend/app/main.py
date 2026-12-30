@@ -225,6 +225,7 @@ async def approve_containment(option_id: str) -> SnapshotResponse:
         return state.snapshot()
     state.action_history.append(list(state.applied_actions))
     state.applied_actions.extend(opt.targets)
+    state.summary_text = None
     state.db.log_decision(
         "approve_containment",
         {"option_id": option_id, "label": opt.label, "targets": [t.model_dump() for t in opt.targets]},
@@ -239,6 +240,7 @@ async def undo_containment() -> SnapshotResponse:
     if not state.action_history:
         return state.snapshot()
     state.applied_actions = state.action_history.pop()
+    state.summary_text = None
     state.db.log_decision("undo_containment", {"remaining_actions": len(state.applied_actions)})
     state._recompute()
     await state.broadcast()

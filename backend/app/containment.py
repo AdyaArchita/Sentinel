@@ -425,4 +425,4 @@ def plan_containment(
             combo_count += 1
         kept.append(o)
 
-    return kept + applied_options
+    return applied_options + kept

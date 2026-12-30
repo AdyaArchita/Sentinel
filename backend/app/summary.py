@@ -23,21 +23,26 @@ def build_template_summary(incident: Incident, alerts: list[Alert]) -> str:
     )
     comp = ", ".join(incident.compromised_hosts) or "none confirmed"
     rec = next((o for o in incident.containment_options if o.recommended), None)
+    leak_note = ""
+    if "leak still open" in incident.status_sentence.lower():
+        leak_note = " WARNING: an outbound data leak path to gateway is still open."
+    elif rec and not rec.stops_exfiltration:
+        leak_note = " WARNING: the top option still leaves an outbound data leak path open."
+
     rec_text = (
         f"Recommended action (lowest disruption among the options evaluated): {rec.label} "
-        f"(disruption {rec.disruption_score}, reachable asset value reduced {rec.risk_removed_pct}%, "
-        f"cuts every path to {incident.crown_jewel})."
+        f"(disruption {rec.disruption_score}, reachable asset value reduced {rec.risk_removed_pct}%)."
         if rec
         else (
             f"{incident.crown_jewel} is already protected: no further containment recommended."
-            if incident.compromised_hosts and not incident.crown_jewel_reachable
-            else "No containment recommendation needed."
+            if incident.compromised_hosts and not incident.crown_jewel_reachable and not leak_note
+            else "Further action required to close remaining attack paths."
         )
     )
     return (
         f"Incident {incident.incident_id} ({incident.status}): {len(incident.stages)} linked stage(s) "
         f"[{stage_list}]. Confirmed compromised host(s): {comp}. "
-        f"Status: {incident.status_sentence}. {rec_text}"
+        f"Status: {incident.status_sentence}.{leak_note} {rec_text}"
     )
 
 
