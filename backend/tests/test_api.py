@@ -60,7 +60,8 @@ def test_full_api_flow_end_to_end() -> None:
     r_md = client.get("/api/report.md")
     assert r_md.status_code == 200
     assert "Sentinel Incident Report" in r_md.text
-    assert "Reachable Asset Value Reduced" in r_md.text
+    assert "Reachable Asset Value Reduced (marginal)" in r_md.text
+    assert "Disruption (marginal)" in r_md.text
     assert "non-additive" in r_md.text
     assert "full current applied set" in r_md.text
     assert "marginal (leave-one-out) deltas" in r_md.text

@@ -59,3 +59,18 @@ def test_determinism_three_runs_identical() -> None:
             )
         )
     assert runs[0] == runs[1] == runs[2]
+
+
+def test_replay_brute_force_failure_counts_come_from_actual_events() -> None:
+    _inc, alerts = _run_full_scenario()
+    rl = next(a for a in alerts if a.detector == "repeated_logins")
+    rl_ok = next(a for a in alerts if a.detector == "repeated_logins_success")
+
+    # replay.py sends 5 failed SSH logins then 1 success; threshold is 4
+    assert rl.raw_evidence["failure_count"] == 4
+    assert len(rl.event_ids) == 4
+    assert "4 failed" in rl.title
+
+    assert rl_ok.raw_evidence["prior_failures"] == 5
+    assert len(rl_ok.event_ids) == 6  # 5 failures + 1 success
+    assert "5 total failed logins" in rl_ok.explanation

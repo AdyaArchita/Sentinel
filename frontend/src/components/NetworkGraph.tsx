@@ -232,12 +232,14 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
   }, [snapshot]);
 
   useEffect(() => {
-    const onResize = () => {
+    const el = containerRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
       cyRef.current?.resize();
       cyRef.current?.fit(undefined, 52);
-    };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
   return (

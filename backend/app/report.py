@@ -83,7 +83,7 @@ def render_markdown_report(incident: Incident, alerts: list[Alert], topo: Topolo
                     "",
                 ]
             )
-        lines.append("| Option | Type | Applied | DB Reachable After | Reachable Assets | Reachable Asset Value Reduced | Disruption | Recommended |")
+        lines.append("| Option | Type | Applied | DB Reachable After | Reachable Assets | Reachable Asset Value Reduced (marginal) | Disruption (marginal) | Recommended |")
         lines.append("| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |")
         for o in incident.containment_options:
             lines.append(
