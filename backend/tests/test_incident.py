@@ -171,3 +171,22 @@ def test_duplicate_portscan_alerts_merge_into_one_stage() -> None:
     assert len(inc.stages) == 1
     assert set(inc.stages[0].alert_ids) == {"ml-1", "a-1"}
     assert "ML + Rule" in inc.stages[0].label
+
+
+def test_status_not_contained_while_exfiltration_path_open() -> None:
+    from backend.app.models import ContainmentTarget
+
+    topo = Topology.load()
+    inc_raw, alerts = _run_full_scenario()
+    assert inc_raw.crown_jewel_reachable is True
+
+    # Block DB paths only (file-srv -> student-db and admin-pc -> student-db); leak to gateway stays open!
+    db_only_actions = [
+        ContainmentTarget(action_type="block_connection", src="file-srv", dst="student-db", port=5432),
+        ContainmentTarget(action_type="block_connection", src="admin-pc", dst="student-db", port=5432),
+    ]
+    inc_db_only = build_incident(topo, alerts, db_only_actions)
+    assert inc_db_only.crown_jewel_reachable is False
+    assert inc_db_only.status != "contained"
+    assert "leak still open" in inc_db_only.status_sentence.lower()
+    assert "file-srv" in inc_db_only.status_sentence

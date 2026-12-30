@@ -5,9 +5,15 @@ standalone_alert_ids so they can be dismissed without ever entering incident.sta
 """
 from __future__ import annotations
 
+import networkx as nx
+
 from .containment import plan_containment
 from .models import Alert, ContainmentTarget, GraphEdge, Incident, IncidentStage
 from .topology import Topology
+
+
+def _has_path(g: nx.DiGraph, src: str, dst: str) -> bool:
+    return nx.has_path(g, src, dst)
 
 
 def build_incident(
@@ -139,6 +145,11 @@ def build_incident(
 
     hops, closest_src = topo.shortest_hops_to_crown_jewel(active_graph, compromised)
     crown_reachable = hops is not None
+    open_exfil_sources = [
+        src
+        for src in exfil_sources
+        if src in active_graph and "gateway" in active_graph and _has_path(active_graph, src, "gateway")
+    ]
 
     if not compromised:
         if chain_alerts:
@@ -164,6 +175,11 @@ def build_incident(
         else:
             hop_word = "hop" if hops == 1 else "hops"
             status_sentence = f"Database at risk: {hops} {hop_word} away from {closest_src}"
+    elif open_exfil_sources:
+        status = "open"
+        status_sentence = (
+            f"Database protected, but outbound leak still open from {', '.join(open_exfil_sources)}"
+        )
     else:
         status = "contained"
         status_sentence = f"Database contained: no path from compromised hosts ({', '.join(compromised)})"
