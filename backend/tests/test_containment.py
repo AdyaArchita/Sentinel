@@ -141,3 +141,21 @@ def test_applied_action_not_forced_to_zero_scores_by_self_comparison() -> None:
     assert applied_opt.disruption_score == orig_opt.disruption_score
 
 
+def test_active_exfiltration_triggers_egress_block_in_recommendation() -> None:
+    topo = Topology.load()
+    compromised = ["ws-03", "file-srv"]
+    opts = plan_containment(topo, compromised, exfil_sources=["file-srv"])
+    rec = next((o for o in opts if o.recommended), None)
+    assert rec is not None
+    assert rec.protects_db is True
+    assert rec.stops_exfiltration is True
+    # Confirm no path to student-db OR gateway remains from file-srv
+    g_after = topo.apply_actions(rec.targets)
+    assert not nx.has_path(g_after, "file-srv", "student-db")
+    assert not nx.has_path(g_after, "file-srv", "gateway")
+    # Also confirm there are DB-only options that accurately report stops_exfiltration=False
+    db_only_opts = [o for o in opts if o.protects_db and not o.stops_exfiltration]
+    assert len(db_only_opts) > 0
+
+
+

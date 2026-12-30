@@ -83,6 +83,7 @@ export function useReplay() {
   }, [post]);
   const dismissAlert = useCallback((alertId: string) => post(`/api/alerts/${alertId}/dismiss`), [post]);
   const approveOption = useCallback((optionId: string) => post(`/api/containment/${optionId}/approve`), [post]);
+  const undoAction = useCallback(() => post('/api/containment/undo'), [post]);
 
   const generateSummary = useCallback(async () => {
     const res = await post('/api/summary');
@@ -101,6 +102,7 @@ export function useReplay() {
     reset,
     dismissAlert,
     approveOption,
+    undoAction,
     generateSummary,
   };
 }

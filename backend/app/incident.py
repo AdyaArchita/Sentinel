@@ -41,6 +41,7 @@ def build_incident(
                 compromised.append(a.dst_host)
 
     # Pass 2: propagate lateral movement & exfiltration linked to compromised/chain hosts
+    exfil_sources: list[str] = []
     changed = True
     while changed:
         changed = False
@@ -58,26 +59,42 @@ def build_incident(
                 linked_alert_ids.add(a.alert_id)
                 chain_hosts.add(a.src_host)
                 chain_hosts.add(a.dst_host)
+                if a.src_host not in exfil_sources:
+                    exfil_sources.append(a.src_host)
                 changed = True
 
     chain_alerts = [a for a in active_alerts if a.alert_id in linked_alert_ids]
     standalone_ids = [a.alert_id for a in active_alerts if a.alert_id not in linked_alert_ids]
 
-    # Build ordered stages strictly from chain_alerts (NEVER standalone alerts like nightly backup)
+    # Build ordered stages strictly from chain_alerts (NEVER standalone alerts like nightly backup).
+    # Merge duplicate T1046 port-scan alerts on the same (src_host, dst_host) into one stage.
     stages: list[IncidentStage] = []
-    for idx, a in enumerate(chain_alerts, start=1):
-        stages.append(
-            IncidentStage(
-                stage_order=idx,
-                mitre_id=a.mitre_id,
-                label=a.title,
-                alert_ids=[a.alert_id],
-                src_host=a.src_host,
-                dst_host=a.dst_host,
-                sim_time_sec=a.sim_time_sec,
-                data_origin=a.data_origin,
-            )
+    portscan_stage_by_pair: dict[tuple[str, str], IncidentStage] = {}
+    for a in chain_alerts:
+        if a.mitre_id == "T1046":
+            pk = (a.src_host, a.dst_host)
+            existing = portscan_stage_by_pair.get(pk)
+            if existing is not None:
+                if a.alert_id not in existing.alert_ids:
+                    existing.alert_ids.append(a.alert_id)
+                if a.data_origin == "dataset_heldout":
+                    existing.data_origin = "dataset_heldout"
+                if "ML + Rule" not in existing.label:
+                    existing.label = f"Port Scan ({a.src_host} → {a.dst_host}, ML + Rule)"
+                continue
+        stage = IncidentStage(
+            stage_order=len(stages) + 1,
+            mitre_id=a.mitre_id,
+            label=a.title,
+            alert_ids=[a.alert_id],
+            src_host=a.src_host,
+            dst_host=a.dst_host,
+            sim_time_sec=a.sim_time_sec,
+            data_origin=a.data_origin,
         )
+        stages.append(stage)
+        if a.mitre_id == "T1046":
+            portscan_stage_by_pair[(a.src_host, a.dst_host)] = stage
 
     # Graph edges: observed_attack (solid) vs possible_next_step (dashed)
     active_graph = topo.apply_actions(applied_actions)
@@ -151,7 +168,11 @@ def build_incident(
         status = "contained"
         status_sentence = f"Database contained: no path from compromised hosts ({', '.join(compromised)})"
 
-    containment_options = plan_containment(topo, compromised, applied_actions) if compromised else []
+    containment_options = (
+        plan_containment(topo, compromised, applied_actions, exfil_sources=exfil_sources)
+        if compromised
+        else []
+    )
 
     return Incident(
         incident_id="inc-001",

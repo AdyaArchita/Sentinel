@@ -39,9 +39,11 @@ def test_full_api_flow_end_to_end() -> None:
     assert r_fp.status_code == 200
     assert backup["alert_id"] in r_fp.json()["incident"]["dismissed_alert_ids"]
 
-    # Approve recommended containment option -> crown jewel MUST become unreachable
+    # Approve recommended containment option -> crown jewel MUST become unreachable AND leak stopped
     initial_opts = [(o["option_id"], o["disruption_score"], o["risk_removed_pct"], o["recommended"]) for o in r_fp.json()["incident"]["containment_options"]]
     rec = next(o for o in r_fp.json()["incident"]["containment_options"] if o["recommended"])
+    assert rec["protects_db"] is True
+    assert rec["stops_exfiltration"] is True
     r_app = client.post(f"/api/containment/{rec['option_id']}/approve")
     assert r_app.status_code == 200
     inc_after = r_app.json()["incident"]
@@ -49,6 +51,15 @@ def test_full_api_flow_end_to_end() -> None:
     assert inc_after["status"] == "contained"
     assert all(not o["recommended"] for o in inc_after["containment_options"])
     assert all(o["applied"] for o in inc_after["containment_options"])
+
+    # Undo restores pre-approval open state
+    r_undo = client.post("/api/containment/undo")
+    assert r_undo.status_code == 200
+    assert r_undo.json()["incident"]["crown_jewel_reachable"] is True
+    assert r_undo.json()["incident"]["applied_actions"] == []
+
+    # Re-approve so report assertions test the contained state
+    client.post(f"/api/containment/{rec['option_id']}/approve")
 
     # Generate summary (template fallback works offline)
     r_sum = client.post("/api/summary")
@@ -65,11 +76,11 @@ def test_full_api_flow_end_to_end() -> None:
     assert "non-additive" in r_md.text
     assert "full current applied set" in r_md.text
     assert "marginal (leave-one-out) deltas" in r_md.text
-    assert "Combined Reachable Asset Value Reduced**: 25.0%" in r_md.text
-    assert "Combined Disruption**: 15.6" in r_md.text
-    assert "Reachable Assets After Applied Set**: 10/15" in r_md.text
-    assert "Block TCP/5432: file-srv → student-db" in r_md.text
-    assert "Block TCP/5432: admin-pc → student-db" in r_md.text
+    assert "Combined Reachable Asset Value Reduced**: 75.0%" in r_md.text
+    assert "Combined Disruption**: 40.6" in r_md.text
+    assert "Reachable Assets After Applied Set**: 5/15" in r_md.text
+    assert "Isolate host: file-srv" in r_md.text
+    assert "Block TCP/22: ws-03 → admin-pc" in r_md.text
     assert "'action_type'" not in r_md.text
     assert "Dismissed False Positives" in r_md.text
 

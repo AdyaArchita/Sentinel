@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import cytoscape, { type Core } from 'cytoscape';
-import type { SnapshotResponse } from '../types/sentinel';
+import { Eye, EyeOff } from 'lucide-react';
+import type { ContainmentOption, GraphEdge, SnapshotResponse } from '../types/sentinel';
 
 interface NetworkGraphProps {
   snapshot: SnapshotResponse | null;
+  previewOption: ContainmentOption | null;
 }
 
 const FIXED_POSITIONS: Record<string, { x: number; y: number }> = {
@@ -28,9 +30,47 @@ const NODE_FONT_SIZE = 13;
 const EDGE_FONT_SIZE = 12;
 const FIT_PADDING = 28;
 
-export function NetworkGraph({ snapshot }: NetworkGraphProps) {
+function edgeMatchesOption(
+  src: string,
+  dst: string,
+  port: number | null | undefined,
+  requiresAccount: string | null | undefined,
+  opt: ContainmentOption | null,
+): boolean {
+  if (!opt) return false;
+  return opt.targets.some((t) => {
+    if (t.action_type === 'isolate_host') return t.host === src || t.host === dst;
+    if (t.action_type === 'block_connection') {
+      return t.src === src && t.dst === dst && (t.port == null || port == null || t.port === port);
+    }
+    if (t.action_type === 'lock_account') {
+      return Boolean(t.username && requiresAccount && t.username === requiresAccount);
+    }
+    return false;
+  });
+}
+
+function rankPredictedEdges(edges: GraphEdge[], snapshot: SnapshotResponse): GraphEdge[] {
+  const hostVal = new Map(snapshot.hosts.map((h) => [h.id, h.asset_value]));
+  const crown = snapshot.incident.crown_jewel;
+  return [...edges].sort((a, b) => {
+    const aCrown = a.dst === crown ? 1 : 0;
+    const bCrown = b.dst === crown ? 1 : 0;
+    if (aCrown !== bCrown) return bCrown - aCrown;
+    const aGw = a.dst === 'gateway' ? 1 : 0;
+    const bGw = b.dst === 'gateway' ? 1 : 0;
+    if (aGw !== bGw) return bGw - aGw;
+    return (hostVal.get(b.dst) ?? 0) - (hostVal.get(a.dst) ?? 0);
+  });
+}
+
+export function NetworkGraph({ snapshot, previewOption }: NetworkGraphProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cyRef = useRef<Core | null>(null);
+  const [showAllPaths, setShowAllPaths] = useState(false);
+
+  const totalPredicted =
+    snapshot?.incident.graph_edges.filter((e) => e.kind === 'possible_next_step').length ?? 0;
 
   useEffect(() => {
     if (!containerRef.current || cyRef.current) return;
@@ -168,6 +208,18 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
           },
         },
         {
+          selector: 'edge[preview_cut = "true"]',
+          style: {
+            width: 4.5,
+            'line-style': 'dashed',
+            'line-dash-pattern': [4, 4],
+            'line-color': '#22d3ee',
+            'target-arrow-color': '#22d3ee',
+            'z-index': 15,
+            opacity: 1,
+          },
+        },
+        {
           selector: 'edge[blocked = "true"]',
           style: {
             width: 1.5,
@@ -205,6 +257,13 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
       if (act.action_type === 'lock_account' && act.username) lockedAccounts.add(act.username);
     }
 
+    const obsEdges = snapshot.incident.graph_edges.filter((e) => e.kind === 'observed_attack');
+    const predAll = rankPredictedEdges(
+      snapshot.incident.graph_edges.filter((e) => e.kind === 'possible_next_step'),
+      snapshot,
+    );
+    const predVisible = showAllPaths ? predAll : predAll.slice(0, 3);
+
     const overlayKeys = new Set<string>();
     const elements: cytoscape.ElementDefinition[] = [];
 
@@ -221,9 +280,9 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
       });
     }
 
-    // Add observed & possible edges from incident first
-    for (const e of snapshot.incident.graph_edges) {
+    for (const e of [...obsEdges, ...predVisible]) {
       overlayKeys.add(`${e.src}->${e.dst}`);
+      const isCutPreview = edgeMatchesOption(e.src, e.dst, e.port, e.requires_account, previewOption);
       elements.push({
         group: 'edges',
         data: {
@@ -233,11 +292,11 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
           kind: e.kind,
           label: e.kind === 'observed_attack' && e.mitre_id ? e.mitre_id : '',
           blocked: 'false',
+          preview_cut: isCutPreview ? 'true' : 'false',
         },
       });
     }
 
-    // Add remaining base topology edges
     for (const be of snapshot.base_edges) {
       const k = `${be.src}->${be.dst}`;
       if (overlayKeys.has(k)) continue;
@@ -246,6 +305,8 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
         isolated.has(be.dst) ||
         blockedEdges.has(k) ||
         (be.requires_account !== null && lockedAccounts.has(be.requires_account));
+      const isCutPreview =
+        !isBlocked && edgeMatchesOption(be.src, be.dst, be.port, be.requires_account, previewOption);
       elements.push({
         group: 'edges',
         data: {
@@ -255,6 +316,7 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
           kind: 'base',
           label: '',
           blocked: isBlocked ? 'true' : 'false',
+          preview_cut: isCutPreview ? 'true' : 'false',
         },
       });
     }
@@ -268,7 +330,7 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
       containerRef.current.dataset.nodePx = (NODE_FONT_SIZE * z).toFixed(1);
       containerRef.current.dataset.edgePx = (EDGE_FONT_SIZE * z).toFixed(1);
     }
-  }, [snapshot]);
+  }, [snapshot, showAllPaths, previewOption]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -291,33 +353,47 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
     <div className="relative w-full h-full bg-slate-950">
       <div ref={containerRef} className="w-full h-full" />
 
-      {/* Crisp legend distinguishing solid observed vs dashed possible */}
-      <div className="absolute bottom-3 left-3 bg-slate-900/90 border border-slate-700/80 rounded-lg px-3 py-2 text-[11px] text-slate-300 space-y-1.5 backdrop-blur">
+      {/* Predicted path toggle */}
+      {totalPredicted > 3 && (
+        <button
+          onClick={() => setShowAllPaths((v) => !v)}
+          className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-amber-200 transition backdrop-blur"
+        >
+          {showAllPaths ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+          {showAllPaths ? 'Top 3 predicted paths' : `Show all paths (${totalPredicted})`}
+        </button>
+      )}
+
+      {/* Hover preview indicator */}
+      {previewOption && (
+        <div className="absolute top-3 left-3 bg-cyan-950/90 border border-cyan-400/50 rounded-lg px-3 py-1.5 text-[11px] text-cyan-100 backdrop-blur">
+          Previewing cut for: <strong>{previewOption.label}</strong>
+        </div>
+      )}
+
+      {/* Legend */}
+      <div className="absolute bottom-3 left-3 bg-slate-900/90 border border-slate-700/80 rounded-lg px-3 py-2 text-[11px] text-slate-300 space-y-1 backdrop-blur">
         <div className="font-semibold text-slate-200 uppercase tracking-wider text-[10px]">
           Graph Legend
         </div>
         <div className="flex items-center gap-2">
-          <span className="inline-block w-7 h-0 border-t-[3px] border-solid border-rose-500" />
+          <span className="inline-block w-6 h-0 border-t-[3px] border-solid border-rose-500" />
           <span>Observed attack (solid)</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="inline-block w-7 h-0 border-t-2 border-dashed border-amber-400" />
-          <span>Possible next step (dashed)</span>
+          <span className="inline-block w-6 h-0 border-t-2 border-dashed border-amber-400" />
+          <span>Predicted path (dashed)</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="inline-block w-3 h-3 rounded-full bg-rose-950 border-2 border-rose-500" />
-          <span>Compromised host [!]</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="inline-block w-3 h-3 bg-amber-950 border-2 border-amber-400 rotate-45" />
-          <span>Crown jewel (student-db) ★</span>
+          <span className="inline-block w-6 h-0 border-t-[3px] border-dashed border-cyan-400" />
+          <span>Preview cut (hover option)</span>
         </div>
       </div>
 
       {/* Empty state hint */}
-      {snapshot && snapshot.replay_status === 'idle' && snapshot.alerts.length === 0 && (
+      {snapshot && snapshot.replay_status === 'idle' && snapshot.alerts.length === 0 && !previewOption && (
         <div className="absolute top-3 left-3 bg-slate-900/90 border border-cyan-500/30 rounded-lg px-3 py-1.5 text-xs text-cyan-200">
-          Click <strong className="text-white">Start</strong> to stream the 90-second lab replay.
+          Click <strong className="text-white">Start</strong> to stream the lab replay.
         </div>
       )}
     </div>

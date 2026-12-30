@@ -119,6 +119,8 @@ class ContainmentOption(BaseModel):
     targets: list[ContainmentTarget]
     is_combination: bool
     crown_jewel_reachable_after: bool
+    protects_db: bool = True
+    stops_exfiltration: bool = True
     assets_still_reachable: int
     total_assets: int
     broken_services: list[BrokenService]

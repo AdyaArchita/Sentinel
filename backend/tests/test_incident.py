@@ -125,3 +125,49 @@ def test_status_banner_reflects_observed_crown_jewel_connection_dynamically() ->
     ]
     inc_syn = build_incident(topo, synthetic_alerts, [])
     assert inc_syn.status_sentence == "Database at risk: admin-pc connected to student-db (TCP/5433)"
+
+
+def test_duplicate_portscan_alerts_merge_into_one_stage() -> None:
+    from backend.app.models import Alert
+
+    topo = Topology.load()
+    alerts = [
+        Alert(
+            alert_id="ml-1",
+            event_ids=["f-1"],
+            sim_time_sec=22.0,
+            layer="ml",
+            detector="xgboost_flow_classifier",
+            severity="high",
+            confidence=0.99,
+            title="ML detected Portscan: gateway → ws-03",
+            src_host="gateway",
+            dst_host="ws-03",
+            mitre_id="T1046",
+            mitre_name="Network Service Discovery",
+            data_origin="dataset_heldout",
+            explanation="ml",
+            raw_evidence={},
+        ),
+        Alert(
+            alert_id="a-1",
+            event_ids=["f-1", "f-2", "f-3", "f-4"],
+            sim_time_sec=23.5,
+            layer="rule",
+            detector="scan_fan_out",
+            severity="medium",
+            confidence=None,
+            title="Port scan: gateway → ws-03 (4 ports)",
+            src_host="gateway",
+            dst_host="ws-03",
+            mitre_id="T1046",
+            mitre_name="Network Service Discovery",
+            data_origin="dataset_heldout",
+            explanation="rule",
+            raw_evidence={},
+        ),
+    ]
+    inc = build_incident(topo, alerts, [])
+    assert len(inc.stages) == 1
+    assert set(inc.stages[0].alert_ids) == {"ml-1", "a-1"}
+    assert "ML + Rule" in inc.stages[0].label

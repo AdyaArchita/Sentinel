@@ -95,6 +95,8 @@ export interface ContainmentOption {
   targets: ContainmentTarget[];
   is_combination: boolean;
   crown_jewel_reachable_after: boolean;
+  protects_db: boolean;
+  stops_exfiltration: boolean;
   assets_still_reachable: number;
   total_assets: number;
   broken_services: BrokenService[];

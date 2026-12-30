@@ -39,7 +39,14 @@ export function StatusBar({ snapshot, connected, onStart, onPause, onReset }: St
           ? AlertTriangle
           : Shield;
 
-  const isRunning = snapshot?.replay_status === 'running';
+  const replayStatus = snapshot?.replay_status ?? 'idle';
+  const isRunning = replayStatus === 'running';
+  const playLabel =
+    replayStatus === 'paused'
+      ? 'Resume'
+      : replayStatus === 'completed'
+        ? 'Replay'
+        : 'Start';
 
   return (
     <header className="h-16 shrink-0 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between gap-4">
@@ -95,7 +102,12 @@ export function StatusBar({ snapshot, connected, onStart, onPause, onReset }: St
             onClick={onStart}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
           >
-            <Play className="w-3.5 h-3.5" /> Start
+            {replayStatus === 'completed' ? (
+              <RotateCcw className="w-3.5 h-3.5" />
+            ) : (
+              <Play className="w-3.5 h-3.5" />
+            )}{' '}
+            {playLabel}
           </button>
         ) : (
           <button

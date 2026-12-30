@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import { ContainmentDrawer } from './components/ContainmentDrawer';
 import { IncidentTimeline } from './components/IncidentTimeline';
 import { NetworkGraph } from './components/NetworkGraph';
 import { StatusBar } from './components/StatusBar';
 import { useReplay } from './hooks/useReplay';
+import type { ContainmentOption } from './types/sentinel';
 
 export default function App() {
+  const [previewOption, setPreviewOption] = useState<ContainmentOption | null>(null);
   const {
     snapshot,
     connected,
@@ -14,6 +17,7 @@ export default function App() {
     reset,
     dismissAlert,
     approveOption,
+    undoAction,
     generateSummary,
   } = useReplay();
 
@@ -29,7 +33,7 @@ export default function App() {
 
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <main className="flex-1 min-w-0 h-full">
-          <NetworkGraph snapshot={snapshot} />
+          <NetworkGraph snapshot={snapshot} previewOption={previewOption} />
         </main>
         <IncidentTimeline
           snapshot={snapshot}
@@ -39,7 +43,12 @@ export default function App() {
         />
       </div>
 
-      <ContainmentDrawer snapshot={snapshot} onApprove={approveOption} />
+      <ContainmentDrawer
+        snapshot={snapshot}
+        onApprove={approveOption}
+        onUndo={undoAction}
+        onHoverOption={setPreviewOption}
+      />
     </div>
   );
 }

@@ -49,6 +49,7 @@ class EngineState:
         self.recent_flows: list[Flow] = []
         self.recent_auth: list[AuthEvent] = []
         self.applied_actions: list[ContainmentTarget] = []
+        self.action_history: list[list[ContainmentTarget]] = []
         self.summary_text: str | None = None
         self.clients: set[WebSocket] = set()
         self._task: asyncio.Task | None = None
@@ -63,6 +64,7 @@ class EngineState:
         self.recent_flows = []
         self.recent_auth = []
         self.applied_actions = []
+        self.action_history = []
         self.summary_text = None
         self.rules.reset()
         self.ml.reset()
@@ -219,11 +221,23 @@ async def approve_containment(option_id: str) -> SnapshotResponse:
         raise HTTPException(status_code=404, detail=f"Option {option_id} not found")
     if opt.applied:
         return state.snapshot()
+    state.action_history.append(list(state.applied_actions))
     state.applied_actions.extend(opt.targets)
     state.db.log_decision(
         "approve_containment",
         {"option_id": option_id, "label": opt.label, "targets": [t.model_dump() for t in opt.targets]},
     )
+    state._recompute()
+    await state.broadcast()
+    return state.snapshot()
+
+
+@app.post("/api/containment/undo")
+async def undo_containment() -> SnapshotResponse:
+    if not state.action_history:
+        return state.snapshot()
+    state.applied_actions = state.action_history.pop()
+    state.db.log_decision("undo_containment", {"remaining_actions": len(state.applied_actions)})
     state._recompute()
     await state.broadcast()
     return state.snapshot()

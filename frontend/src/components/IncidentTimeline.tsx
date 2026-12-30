@@ -9,14 +9,28 @@ interface IncidentTimelineProps {
   onGenerateSummary: () => void;
 }
 
+const MITRE_PLAIN_NAMES: Record<string, string> = {
+  T1046: 'Port Scan',
+  'T1110.001': 'Password Guessing',
+  T1110: 'Brute Force',
+  'T1021.002': 'Lateral Movement (SMB)',
+  'T1021.004': 'Lateral Movement (SSH)',
+  'T1021.001': 'Lateral Movement (RDP)',
+  T1021: 'Remote Service Access',
+  T1048: 'Data Exfiltration',
+  T1498: 'Denial of Service',
+};
+
 function AlertRow({
   alert,
   onDismiss,
   standalone = false,
+  mergedLayers,
 }: {
   alert: Alert;
   onDismiss: (id: string) => void;
   standalone?: boolean;
+  mergedLayers?: string[];
 }) {
   const [open, setOpen] = useState(false);
   const dismissed = alert.status === 'false_positive';
@@ -46,16 +60,22 @@ function AlertRow({
             <div className="flex flex-wrap items-center gap-1.5 mt-1">
               <span
                 className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
-                  alert.layer === 'ml'
-                    ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/30'
-                    : 'bg-indigo-500/20 text-indigo-200 border border-indigo-500/30'
+                  mergedLayers && mergedLayers.length > 1
+                    ? 'bg-purple-500/20 text-purple-200 border border-purple-500/30'
+                    : alert.layer === 'ml'
+                      ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/30'
+                      : 'bg-indigo-500/20 text-indigo-200 border border-indigo-500/30'
                 }`}
               >
-                {alert.layer === 'ml' ? 'ML' : 'RULE'}
+                {mergedLayers && mergedLayers.length > 1
+                  ? mergedLayers.join(' + ').toUpperCase()
+                  : alert.layer === 'ml'
+                    ? 'ML'
+                    : 'RULE'}
               </span>
               {alert.mitre_id && (
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-rose-500/20 text-rose-200 border border-rose-500/30">
-                  {alert.mitre_id}
+                <span className="px-1.5 py-0.5 rounded text-[10px] bg-rose-500/20 text-rose-200 border border-rose-500/30">
+                  {MITRE_PLAIN_NAMES[alert.mitre_id] ?? alert.mitre_name ?? 'Technique'} ({alert.mitre_id})
                 </span>
               )}
               <span className="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300">
@@ -114,10 +134,7 @@ export function IncidentTimeline({
   const inc = snapshot?.incident;
   const alertMap = new Map<string, Alert>((snapshot?.alerts ?? []).map((a) => [a.alert_id, a]));
 
-  const chainAlerts = (inc?.active_alert_ids ?? [])
-    .map((id) => alertMap.get(id))
-    .filter((a): a is Alert => Boolean(a));
-
+  const stages = inc?.stages ?? [];
   const standaloneAlerts = (inc?.standalone_alert_ids ?? [])
     .map((id) => alertMap.get(id))
     .filter((a): a is Alert => Boolean(a));
@@ -134,7 +151,7 @@ export function IncidentTimeline({
             Incident Timeline
           </h2>
           <p className="text-[11px] text-slate-400">
-            {chainAlerts.length} linked stage(s) · {standaloneAlerts.length} standalone
+            {stages.length} stage(s) · {standaloneAlerts.length} standalone
           </p>
         </div>
         <button
@@ -155,17 +172,32 @@ export function IncidentTimeline({
           </div>
         )}
 
-        {/* Linked Attack Chain */}
+        {/* Linked Attack Chain (duplicate T1046 port scans merged into 1 stage) */}
         <section className="space-y-2">
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
             Ordered Attack Chain
           </div>
-          {chainAlerts.length === 0 ? (
+          {stages.length === 0 ? (
             <div className="text-xs text-slate-500 italic py-3">
               No linked attack stages yet.
             </div>
           ) : (
-            chainAlerts.map((a) => <AlertRow key={a.alert_id} alert={a} onDismiss={onDismiss} />)
+            stages.map((s) => {
+              const stageAlerts = s.alert_ids
+                .map((id) => alertMap.get(id))
+                .filter((a): a is Alert => Boolean(a));
+              const primary = stageAlerts[0];
+              if (!primary) return null;
+              const layers = Array.from(new Set(stageAlerts.map((a) => a.layer)));
+              return (
+                <AlertRow
+                  key={s.alert_ids.join('+')}
+                  alert={primary}
+                  mergedLayers={layers}
+                  onDismiss={onDismiss}
+                />
+              );
+            })
           )}
         </section>
 
