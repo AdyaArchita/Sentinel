@@ -74,3 +74,54 @@ def test_replay_brute_force_failure_counts_come_from_actual_events() -> None:
     assert rl_ok.raw_evidence["prior_failures"] == 5
     assert len(rl_ok.event_ids) == 6  # 5 failures + 1 success
     assert "5 total failed logins" in rl_ok.explanation
+
+
+def test_status_banner_reflects_observed_crown_jewel_connection_dynamically() -> None:
+    from backend.app.models import Alert
+
+    topo = Topology.load()
+    # 1. Full replay scenario observes file-srv -> student-db on TCP/5432
+    inc, _alerts = _run_full_scenario()
+    assert inc.status_sentence == "Database at risk: file-srv connected to student-db (TCP/5432)"
+
+    # 2. Different host & port proves the banner is NOT hardcoded
+    synthetic_alerts = [
+        Alert(
+            alert_id="a-bf",
+            event_ids=["e-1"],
+            sim_time_sec=10.0,
+            layer="rule",
+            detector="repeated_logins_success",
+            severity="critical",
+            confidence=None,
+            title="Brute force succeeded",
+            src_host="gateway",
+            dst_host="admin-pc",
+            username="lab_admin",
+            mitre_id="T1110.001",
+            mitre_name="Brute Force",
+            data_origin="scripted",
+            explanation="test",
+            raw_evidence={"prior_failures": 5},
+        ),
+        Alert(
+            alert_id="a-db",
+            event_ids=["e-2"],
+            sim_time_sec=15.0,
+            layer="rule",
+            detector="first_time_internal_connection",
+            severity="critical",
+            confidence=None,
+            title="First-time DB connection",
+            src_host="admin-pc",
+            dst_host="student-db",
+            username=None,
+            mitre_id="T1021",
+            mitre_name="Remote Services",
+            data_origin="scripted",
+            explanation="test",
+            raw_evidence={"dst_port": 5433},
+        ),
+    ]
+    inc_syn = build_incident(topo, synthetic_alerts, [])
+    assert inc_syn.status_sentence == "Database at risk: admin-pc connected to student-db (TCP/5433)"

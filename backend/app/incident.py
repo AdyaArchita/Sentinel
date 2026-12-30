@@ -132,8 +132,21 @@ def build_incident(
             status_sentence = "Monitoring lab network — no active compromise"
     elif crown_reachable:
         status = "open"
-        hop_word = "hop" if hops == 1 else "hops"
-        status_sentence = f"Database at risk: {hops} {hop_word} away from {closest_src}"
+        db_obs = next(
+            (a for a in reversed(chain_alerts) if a.dst_host == topo.crown_jewel),
+            None,
+        )
+        if db_obs is not None:
+            dst_port = db_obs.raw_evidence.get("dst_port")
+            if dst_port is not None:
+                status_sentence = (
+                    f"Database at risk: {db_obs.src_host} connected to {topo.crown_jewel} (TCP/{dst_port})"
+                )
+            else:
+                status_sentence = f"Database at risk: {db_obs.src_host} connected to {topo.crown_jewel}"
+        else:
+            hop_word = "hop" if hops == 1 else "hops"
+            status_sentence = f"Database at risk: {hops} {hop_word} away from {closest_src}"
     else:
         status = "contained"
         status_sentence = f"Database contained: no path from compromised hosts ({', '.join(compromised)})"

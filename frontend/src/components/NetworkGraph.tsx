@@ -7,22 +7,26 @@ interface NetworkGraphProps {
 }
 
 const FIXED_POSITIONS: Record<string, { x: number; y: number }> = {
-  gateway: { x: 80, y: 240 },
-  'web-srv': { x: 240, y: 110 },
-  'dns-srv': { x: 240, y: 370 },
-  'ws-01': { x: 240, y: 40 },
-  'ws-02': { x: 400, y: 40 },
-  'ws-03': { x: 260, y: 240 },
-  'ws-04': { x: 420, y: 370 },
-  'ws-05': { x: 240, y: 440 },
-  'ws-06': { x: 560, y: 40 },
-  'printer-01': { x: 420, y: 460 },
-  'auth-srv': { x: 580, y: 110 },
-  'file-srv': { x: 460, y: 240 },
-  'backup-srv': { x: 640, y: 360 },
-  'admin-pc': { x: 620, y: 195 },
-  'student-db': { x: 780, y: 240 },
+  gateway: { x: 40, y: 185 },
+  'ws-01': { x: 185, y: 55 },
+  'web-srv': { x: 350, y: 55 },
+  'ws-02': { x: 520, y: 55 },
+  'ws-06': { x: 690, y: 55 },
+  'auth-srv': { x: 855, y: 80 },
+  'ws-03': { x: 265, y: 185 },
+  'file-srv': { x: 530, y: 185 },
+  'admin-pc': { x: 725, y: 118 },
+  'student-db': { x: 920, y: 185 },
+  'dns-srv': { x: 295, y: 265 },
+  'ws-04': { x: 455, y: 265 },
+  'backup-srv': { x: 700, y: 270 },
+  'ws-05': { x: 345, y: 315 },
+  'printer-01': { x: 550, y: 315 },
 };
+
+const NODE_FONT_SIZE = 13;
+const EDGE_FONT_SIZE = 12;
+const FIT_PADDING = 28;
 
 export function NetworkGraph({ snapshot }: NetworkGraphProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -39,7 +43,7 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
           style: {
             label: 'data(label)',
             color: '#e2e8f0',
-            'font-size': 12,
+            'font-size': NODE_FONT_SIZE,
             'font-weight': 600,
             'text-valign': 'bottom',
             'text-margin-y': 6,
@@ -115,9 +119,9 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
             'curve-style': 'bezier',
             label: 'data(label)',
             color: '#fecdd3',
-            'font-size': 11,
+            'font-size': EDGE_FONT_SIZE,
             'font-weight': 700,
-            'text-margin-y': -14,
+            'text-margin-y': -16,
             'text-background-color': '#020617',
             'text-background-opacity': 0.96,
             'text-background-padding': '3px',
@@ -131,7 +135,7 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
           selector: 'edge[source = "file-srv"][target = "gateway"]',
           style: {
             'curve-style': 'unbundled-bezier',
-            'control-point-distances': [105],
+            'control-point-distances': [85],
             'control-point-weights': [0.5],
             'text-margin-y': 14,
           },
@@ -139,13 +143,13 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
         {
           selector: 'edge[source = "file-srv"][target = "student-db"]',
           style: {
-            'text-margin-y': 16,
+            'text-margin-y': 18,
           },
         },
         {
           selector: 'edge[source = "ws-03"][target = "file-srv"]',
           style: {
-            'text-margin-y': -16,
+            'text-margin-y': 18,
           },
         },
         {
@@ -257,15 +261,27 @@ export function NetworkGraph({ snapshot }: NetworkGraphProps) {
 
     cy.elements().remove();
     cy.add(elements);
-    cy.fit(undefined, 56);
+    cy.fit(undefined, FIT_PADDING);
+    const z = cy.zoom();
+    if (containerRef.current) {
+      containerRef.current.dataset.zoom = z.toFixed(3);
+      containerRef.current.dataset.nodePx = (NODE_FONT_SIZE * z).toFixed(1);
+      containerRef.current.dataset.edgePx = (EDGE_FONT_SIZE * z).toFixed(1);
+    }
   }, [snapshot]);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const observer = new ResizeObserver(() => {
-      cyRef.current?.resize();
-      cyRef.current?.fit(undefined, 56);
+      const cy = cyRef.current;
+      if (!cy) return;
+      cy.resize();
+      cy.fit(undefined, FIT_PADDING);
+      const z = cy.zoom();
+      el.dataset.zoom = z.toFixed(3);
+      el.dataset.nodePx = (NODE_FONT_SIZE * z).toFixed(1);
+      el.dataset.edgePx = (EDGE_FONT_SIZE * z).toFixed(1);
     });
     observer.observe(el);
     return () => observer.disconnect();
