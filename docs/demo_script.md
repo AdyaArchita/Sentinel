@@ -20,7 +20,7 @@
 - Database attempt, then 120 MB leaving from `file-srv`
 
 **0:55–1:10 | False alarm**
-Click **FP** on the `backup-srv` alert. "The analyst dismisses it, and the attack chain is unchanged."
+Click **Not a threat** on the `backup-srv` alert. "The analyst dismisses it, and the attack chain is unchanged."
 
 **1:10–1:45 | Containment** (the main point)
 "A good plan has to do three things: protect the database, stop the leak and lock the attacker out." Point to the top three rows:
@@ -28,7 +28,7 @@ Click **FP** on the `backup-srv` alert. "The analyst dismisses it, and the attac
 | Plan | Actions | Disruption | Exposure cut | Say |
 |---|---|---|---|---|
 | Recommended | 3 | 40.6 | 75% | "Quick to carry out." |
-| Isolate both hosts | 2 | 50.0 | 87.5% | "Cuts more exposure, breaks more." |
+| Isolate both hosts | 2 | 50.0 | 88% | "Cuts more exposure, breaks more." |
 | Six blocks | 6 | 28.1 | 75% | "Same exposure cut, less disruption, twice the steps." |
 
 "The analyst chooses the trade-off." Click **Approve** on the recommended plan. The banner reads **Database contained**.
