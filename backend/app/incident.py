@@ -184,8 +184,21 @@ def build_incident(
         status = "contained"
         status_sentence = f"Database contained: no path from compromised hosts ({', '.join(compromised)})"
 
+    inbound_edges: list[tuple[str, str]] = []
+    for a in chain_alerts:
+        if a.src_host == "gateway" and a.dst_host in compromised:
+            pair = (a.src_host, a.dst_host)
+            if pair not in inbound_edges:
+                inbound_edges.append(pair)
+
     containment_options = (
-        plan_containment(topo, compromised, applied_actions, exfil_sources=exfil_sources)
+        plan_containment(
+            topo,
+            compromised,
+            applied_actions,
+            exfil_sources=exfil_sources,
+            inbound_edges=inbound_edges,
+        )
         if compromised
         else []
     )

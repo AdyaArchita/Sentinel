@@ -158,4 +158,29 @@ def test_active_exfiltration_triggers_egress_block_in_recommendation() -> None:
     assert len(db_only_opts) > 0
 
 
+def test_planner_offers_inbound_block_and_cuts_inbound_access() -> None:
+    topo = Topology.load()
+    compromised = ["ws-03", "file-srv"]
+    opts = plan_containment(
+        topo,
+        compromised,
+        exfil_sources=["file-srv"],
+        inbound_edges=[("gateway", "ws-03")],
+    )
+    assert any(
+        o.action_type == "block_connection"
+        and o.targets[0].src == "gateway"
+        and o.targets[0].dst == "ws-03"
+        for o in opts
+    ), "Planner must offer blocking gateway -> ws-03"
+    rec = next((o for o in opts if o.recommended), None)
+    assert rec is not None
+    assert rec.protects_db is True
+    assert rec.stops_exfiltration is True
+    assert rec.cuts_inbound is True
+    g_after = topo.apply_actions(rec.targets)
+    assert not g_after.has_edge("gateway", "ws-03")
+
+
+
 

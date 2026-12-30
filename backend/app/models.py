@@ -121,6 +121,7 @@ class ContainmentOption(BaseModel):
     crown_jewel_reachable_after: bool
     protects_db: bool = True
     stops_exfiltration: bool = True
+    cuts_inbound: bool = True
     assets_still_reachable: int
     total_assets: int
     broken_services: list[BrokenService]

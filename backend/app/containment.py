@@ -58,6 +58,10 @@ def _exfil_still_open(g: nx.DiGraph, exfil_sources: list[str]) -> bool:
     return False
 
 
+def _inbound_still_open(g: nx.DiGraph, inbound_edges: list[tuple[str, str]]) -> bool:
+    return any(g.has_edge(u, v) for u, v in inbound_edges)
+
+
 def _evaluate_targets(
     topo: Topology,
     compromised_hosts: list[str],
@@ -67,6 +71,7 @@ def _evaluate_targets(
     label: str,
     action_type: str,
     exfil_sources: list[str],
+    inbound_edges: list[tuple[str, str]] | None = None,
     *,
     is_applied_record: bool = False,
 ) -> ContainmentOption:
@@ -92,6 +97,7 @@ def _evaluate_targets(
     crown_reachable_after = topo.crown_jewel in reached_after
     protects_db = not crown_reachable_after
     stops_exfil = (not _exfil_still_open(g_after, exfil_sources)) if exfil_sources else True
+    cuts_inb = (not _inbound_still_open(g_after, inbound_edges)) if inbound_edges else True
     risk_removed = round(100.0 * (value_before - value_after) / value_before, 1)
 
     broken: list[BrokenService] = []
@@ -116,6 +122,7 @@ def _evaluate_targets(
         crown_jewel_reachable_after=crown_reachable_after,
         protects_db=protects_db,
         stops_exfiltration=stops_exfil,
+        cuts_inbound=cuts_inb,
         assets_still_reachable=len(reached_after),
         total_assets=len(topo.hosts),
         broken_services=broken,
@@ -131,6 +138,7 @@ def _candidate_single_targets(
     topo: Topology,
     compromised_hosts: list[str],
     applied_actions: list[ContainmentTarget],
+    inbound_edges: list[tuple[str, str]] | None = None,
 ) -> list[tuple[str, str, ContainmentTarget]]:
     g_before = topo.apply_actions(applied_actions)
     applied_keys = {_target_key(t) for t in applied_actions}
@@ -147,9 +155,10 @@ def _candidate_single_targets(
             seen.add(k)
             candidates.append((_target_id(t), _target_label(t), t))
 
+    inbound_set = set(inbound_edges or [])
     for u, v, attrs in sorted(g_before.edges(data=True)):
         port = attrs.get("port")
-        if u in compromised_hosts or (u in reached and v == topo.crown_jewel):
+        if u in compromised_hosts or (u in reached and v == topo.crown_jewel) or (u, v) in inbound_set:
             t = ContainmentTarget(action_type="block_connection", src=u, dst=v, port=port)
             k = _target_key(t)
             if k not in seen and k not in applied_keys:
@@ -197,6 +206,7 @@ def plan_containment(
     compromised_hosts: list[str],
     applied_actions: list[ContainmentTarget] | None = None,
     exfil_sources: list[str] | None = None,
+    inbound_edges: list[tuple[str, str]] | None = None,
 ) -> list[ContainmentOption]:
     """Generate, score, and rank containment options (plus combinations when needed)."""
     if not compromised_hosts:
@@ -204,11 +214,13 @@ def plan_containment(
 
     applied = list(applied_actions or [])
     active_exfil = list(exfil_sources or [])
+    active_inbound = list(inbound_edges or [])
     g_before = topo.apply_actions(applied)
     reached_before = topo.reachable_from(g_before, compromised_hosts)
     db_already_protected = topo.crown_jewel not in reached_before
     exfil_already_stopped = (not _exfil_still_open(g_before, active_exfil)) if active_exfil else True
-    all_already_contained = db_already_protected and exfil_already_stopped
+    inbound_already_cut = (not _inbound_still_open(g_before, active_inbound)) if active_inbound else True
+    all_already_contained = db_already_protected and exfil_already_stopped and inbound_already_cut
 
     applied_options: list[ContainmentOption] = []
     seen_applied: set[tuple] = set()
@@ -226,31 +238,36 @@ def plan_containment(
             _target_label(t),
             t.action_type,
             active_exfil,
+            active_inbound,
             is_applied_record=True,
         )
         if all_already_contained:
             opt.recommendation_reason = (
-                f"Applied. {topo.crown_jewel} is protected and no active exfiltration path remains."
+                f"Applied. {topo.crown_jewel} is protected, exfiltration stopped, and inbound access cut."
             )
         elif not db_already_protected:
             opt.recommendation_reason = (
                 f"Applied, but {topo.crown_jewel} is still reachable from compromised host(s)."
             )
-        else:
+        elif not exfil_already_stopped:
             opt.recommendation_reason = (
                 f"Applied. {topo.crown_jewel} is protected, but outbound exfiltration is still open."
+            )
+        else:
+            opt.recommendation_reason = (
+                "Applied. DB and exfiltration stopped, but attacker inbound access is still open."
             )
         applied_options.append(opt)
 
     if all_already_contained:
         return applied_options
 
-    singles = _candidate_single_targets(topo, compromised_hosts, applied)
+    singles = _candidate_single_targets(topo, compromised_hosts, applied, active_inbound)
     options: list[ContainmentOption] = []
     for oid, label, target in singles:
         options.append(
             _evaluate_targets(
-                topo, compromised_hosts, applied, [target], oid, label, target.action_type, active_exfil
+                topo, compromised_hosts, applied, [target], oid, label, target.action_type, active_exfil, active_inbound
             )
         )
 
@@ -271,13 +288,12 @@ def plan_containment(
                 f"{lbl1} + {lbl2}",
                 "combination",
                 active_exfil,
+                active_inbound,
             )
             if opt.protects_db:
                 options.append(opt)
 
-    # If DB-protective options exist, check if any also stops active exfiltration.
-    # If not, augment the lowest-disruption DB-protective option with the lowest-disruption
-    # immediate egress block / host isolation action.
+    # Augment DB-protective options with egress block if active exfiltration remains open.
     protective_db = [o for o in options if o.protects_db]
     both_safe = [o for o in protective_db if o.stops_exfiltration]
 
@@ -288,29 +304,57 @@ def plan_containment(
         )
         base_keys = {_target_key(t) for t in best_db_only.targets} | {_target_key(t) for t in applied}
         egress_cands = _egress_stop_candidates(topo, applied, active_exfil, base_keys)
-        augmented: list[ContainmentOption] = []
         for ec in egress_cands:
             combined_targets = list(best_db_only.targets) + [ec]
-            combo_id = f"{best_db_only.option_id}+{_target_id(ec).replace('opt-', '')}"
-            combo_label = f"{best_db_only.label} + {_target_label(ec)}"
             opt = _evaluate_targets(
                 topo,
                 compromised_hosts,
                 applied,
                 combined_targets,
-                combo_id,
-                combo_label,
+                f"{best_db_only.option_id}+{_target_id(ec).replace('opt-', '')}",
+                f"{best_db_only.label} + {_target_label(ec)}",
                 "combination",
                 active_exfil,
+                active_inbound,
             )
             if opt.protects_db and opt.stops_exfiltration:
-                augmented.append(opt)
-        if augmented:
-            options.extend(augmented)
-            both_safe = [o for o in options if o.protects_db and o.stops_exfiltration]
+                options.append(opt)
+        both_safe = [o for o in options if o.protects_db and o.stops_exfiltration]
 
-    # Pick recommendation: prefer options that BOTH protect DB AND stop exfiltration.
-    ranked_pool = both_safe if both_safe else protective_db
+    # Augment best DB+exfil option with inbound block (e.g. gateway -> ws-03) if inbound remains open.
+    all_three_safe = [o for o in both_safe if o.cuts_inbound]
+    if both_safe and not all_three_safe and active_inbound:
+        best_two = min(
+            both_safe,
+            key=lambda o: (o.disruption_score, -o.risk_removed_pct, o.is_combination, o.option_id),
+        )
+        base_keys = {_target_key(t) for t in best_two.targets} | {_target_key(t) for t in applied}
+        inbound_cands: list[ContainmentTarget] = []
+        for u, v in active_inbound:
+            if g_before.has_edge(u, v):
+                port = g_before.edges[u, v].get("port")
+                t = ContainmentTarget(action_type="block_connection", src=u, dst=v, port=port)
+                if _target_key(t) not in base_keys:
+                    inbound_cands.append(t)
+        for ic in inbound_cands:
+            combined_targets = list(best_two.targets) + [ic]
+            opt = _evaluate_targets(
+                topo,
+                compromised_hosts,
+                applied,
+                combined_targets,
+                f"{best_two.option_id}+{_target_id(ic).replace('opt-', '')}",
+                f"{best_two.label} + {_target_label(ic)}",
+                "combination",
+                active_exfil,
+                active_inbound,
+            )
+            if opt.protects_db and opt.stops_exfiltration and opt.cuts_inbound:
+                options.append(opt)
+        all_three_safe = [o for o in options if o.protects_db and o.stops_exfiltration and o.cuts_inbound]
+
+    # Pick recommendation: prefer DB + exfil + inbound; fallback to DB + exfil, then DB only.
+    ranked_pool = all_three_safe if all_three_safe else (both_safe if both_safe else protective_db)
     if ranked_pool:
         best = min(
             ranked_pool,
@@ -318,11 +362,16 @@ def plan_containment(
         )
         best.recommended = True
         prefix = "Combined option: " if best.is_combination else ""
-        if best.protects_db and best.stops_exfiltration:
+        if best.protects_db and best.stops_exfiltration and best.cuts_inbound:
+            goals = [f"protects {topo.crown_jewel}"]
+            if active_exfil:
+                goals.append("stops exfiltration")
+            if active_inbound:
+                goals.append("cuts inbound access")
+            goal_msg = ", ".join(goals)
+        elif not best.cuts_inbound:
             goal_msg = (
-                f"cuts every path to {topo.crown_jewel} and stops outbound exfiltration"
-                if active_exfil
-                else f"cuts every path to {topo.crown_jewel}"
+                f"protects {topo.crown_jewel} and stops exfiltration, but no evaluated option also cuts inbound access"
             )
         else:
             goal_msg = f"cuts every path to {topo.crown_jewel} (note: outbound leak still open)"
@@ -352,6 +401,7 @@ def plan_containment(
     options.sort(
         key=lambda o: (
             not o.recommended,
+            not (o.protects_db and o.stops_exfiltration and o.cuts_inbound),
             not (o.protects_db and o.stops_exfiltration),
             not o.protects_db,
             o.disruption_score,
