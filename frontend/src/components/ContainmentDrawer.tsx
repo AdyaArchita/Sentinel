@@ -13,8 +13,10 @@ import type { ContainmentOption, SnapshotResponse } from '../types/sentinel';
 
 interface ContainmentDrawerProps {
   snapshot: SnapshotResponse | null;
-  onApprove: (optionId: string) => void;
+  onApprove: (optionId: string) => Promise<string | null>;
   onUndo: () => void;
+  onPause: () => void;
+  onResume: () => void;
   onHoverOption: (opt: ContainmentOption | null) => void;
 }
 
@@ -22,10 +24,15 @@ export function ContainmentDrawer({
   snapshot,
   onApprove,
   onUndo,
+  onPause,
+  onResume,
   onHoverOption,
 }: ContainmentDrawerProps) {
   const [showMore, setShowMore] = useState(false);
   const [pendingOption, setPendingOption] = useState<ContainmentOption | null>(null);
+  const [approveError, setApproveError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [wasRunning, setWasRunning] = useState(false);
 
   const inc = snapshot?.incident;
   const options = inc?.containment_options ?? [];
@@ -33,11 +40,41 @@ export function ContainmentDrawer({
   const extraOptions = options.slice(3);
   const visibleOptions = showMore ? options : topOptions;
 
-  const confirmApprove = () => {
+  const openApproveDialog = (opt: ContainmentOption) => {
+    const running = snapshot?.replay_status === 'running';
+    setWasRunning(running);
+    setApproveError(null);
+    if (running) {
+      onPause();
+    }
+    setPendingOption(opt);
+  };
+
+  const cancelApproveDialog = () => {
+    setPendingOption(null);
+    setApproveError(null);
+    if (wasRunning) {
+      onResume();
+    }
+    setWasRunning(false);
+  };
+
+  const confirmApprove = async () => {
     if (!pendingOption) return;
-    onApprove(pendingOption.option_id);
+    setSubmitting(true);
+    setApproveError(null);
+    const err = await onApprove(pendingOption.option_id);
+    setSubmitting(false);
+    if (err) {
+      setApproveError(err);
+      return;
+    }
     setPendingOption(null);
     onHoverOption(null);
+    if (wasRunning) {
+      onResume();
+    }
+    setWasRunning(false);
   };
 
   return (
@@ -165,6 +202,15 @@ export function ContainmentDrawer({
                             >
                               {opt.stops_exfiltration ? '✓ Stops data leak' : '✗ Leak still open'}
                             </span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                                opt.cuts_inbound
+                                  ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/60'
+                                  : 'bg-amber-950 text-amber-300 border border-amber-700/60'
+                              }`}
+                            >
+                              {opt.cuts_inbound ? '✓ Cuts inbound' : '✗ Inbound open'}
+                            </span>
                           </div>
 
                           <div className="grid grid-cols-2 gap-1.5 text-[11px] shrink-0">
@@ -195,7 +241,7 @@ export function ContainmentDrawer({
 
                     <button
                       disabled={opt.applied}
-                      onClick={() => setPendingOption(opt)}
+                      onClick={() => openApproveDialog(opt)}
                       className={`mt-2 shrink-0 w-full py-1.5 rounded text-xs font-semibold transition ${
                         opt.applied
                           ? 'bg-emerald-900/50 text-emerald-300 cursor-default'
@@ -226,7 +272,7 @@ export function ContainmentDrawer({
                 <h3 className="text-sm font-bold text-white mt-0.5">{pendingOption.label}</h3>
               </div>
               <button
-                onClick={() => setPendingOption(null)}
+                onClick={cancelApproveDialog}
                 className="text-slate-400 hover:text-white"
               >
                 <X className="w-4 h-4" />
@@ -277,18 +323,26 @@ export function ContainmentDrawer({
                 : 'No legitimate services broken'}
             </div>
 
+            {approveError && (
+              <div className="rounded-lg border border-rose-500/60 bg-rose-950/60 px-3 py-2 text-xs text-rose-200">
+                Could not apply action: {approveError}
+              </div>
+            )}
+
             <div className="flex items-center justify-end gap-2 pt-1">
               <button
-                onClick={() => setPendingOption(null)}
-                className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700"
+                disabled={submitting}
+                onClick={cancelApproveDialog}
+                className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
+                disabled={submitting}
                 onClick={confirmApprove}
-                className="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white"
+                className="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white disabled:opacity-50"
               >
-                Apply & Re-simulate
+                {submitting ? 'Applying...' : 'Apply & Re-simulate'}
               </button>
             </div>
           </div>

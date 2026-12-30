@@ -82,7 +82,31 @@ export function useReplay() {
     return post('/api/replay/reset');
   }, [post]);
   const dismissAlert = useCallback((alertId: string) => post(`/api/alerts/${alertId}/dismiss`), [post]);
-  const approveOption = useCallback((optionId: string) => post(`/api/containment/${optionId}/approve`), [post]);
+  const approveOption = useCallback(async (optionId: string): Promise<string | null> => {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/containment/${optionId}/approve`, { method: 'POST' });
+      if (!res.ok) {
+        let msg = `Request failed (HTTP ${res.status})`;
+        try {
+          const body = await res.json();
+          if (body?.detail) msg = String(body.detail);
+        } catch {
+          // keep HTTP status message
+        }
+        return msg;
+      }
+      const data = await res.json();
+      if (data && data.incident) {
+        setSnapshot(data as SnapshotResponse);
+      }
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : 'Network error applying action';
+    } finally {
+      setBusy(false);
+    }
+  }, []);
   const undoAction = useCallback(() => post('/api/containment/undo'), [post]);
 
   const generateSummary = useCallback(async () => {

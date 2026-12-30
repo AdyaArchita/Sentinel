@@ -47,6 +47,8 @@ export default function App() {
         snapshot={snapshot}
         onApprove={approveOption}
         onUndo={undoAction}
+        onPause={pause}
+        onResume={start}
         onHoverOption={setPreviewOption}
       />
     </div>
