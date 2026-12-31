@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ContainmentDrawer } from './components/ContainmentDrawer';
 import { IncidentTimeline } from './components/IncidentTimeline';
+import { ModelResultsPanel } from './components/ModelResultsPanel';
 import { NetworkGraph } from './components/NetworkGraph';
 import { StatusBar } from './components/StatusBar';
 import { useReplay } from './hooks/useReplay';
@@ -8,6 +9,7 @@ import type { ContainmentOption } from './types/sentinel';
 
 export default function App() {
   const [previewOption, setPreviewOption] = useState<ContainmentOption | null>(null);
+  const [showModelResults, setShowModelResults] = useState(false);
   const {
     snapshot,
     connected,
@@ -29,6 +31,7 @@ export default function App() {
         onStart={start}
         onPause={pause}
         onReset={reset}
+        onShowModelResults={() => setShowModelResults(true)}
       />
 
       <div className="flex-1 flex min-h-0 overflow-hidden">
@@ -51,6 +54,10 @@ export default function App() {
         onResume={start}
         onHoverOption={setPreviewOption}
       />
+
+      {showModelResults && (
+        <ModelResultsPanel onClose={() => setShowModelResults(false)} />
+      )}
     </div>
   );
 }

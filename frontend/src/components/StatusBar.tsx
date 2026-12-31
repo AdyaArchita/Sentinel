@@ -17,9 +17,17 @@ interface StatusBarProps {
   onStart: () => void;
   onPause: () => void;
   onReset: () => void;
+  onShowModelResults: () => void;
 }
 
-export function StatusBar({ snapshot, connected, onStart, onPause, onReset }: StatusBarProps) {
+export function StatusBar({
+  snapshot,
+  connected,
+  onStart,
+  onPause,
+  onReset,
+  onShowModelResults,
+}: StatusBarProps) {
   const inc = snapshot?.incident;
   const status = inc?.status ?? 'monitoring';
 
@@ -80,17 +88,18 @@ export function StatusBar({ snapshot, connected, onStart, onPause, onReset }: St
 
       {/* Controls & Status Badges */}
       <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
-        <span
-          className={`hidden xl:inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] border ${
+        <button
+          onClick={onShowModelResults}
+          className={`hidden xl:inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] border transition ${
             snapshot?.ml_model_loaded
-              ? 'border-cyan-500/40 bg-cyan-950/60 text-cyan-200'
-              : 'border-amber-500/40 bg-amber-950/60 text-amber-200'
+              ? 'border-cyan-500/40 bg-cyan-950/60 hover:bg-cyan-900/60 text-cyan-200'
+              : 'border-amber-500/40 bg-amber-950/60 hover:bg-amber-900/60 text-amber-200'
           }`}
-          title={snapshot?.ml_model_loaded ? 'XGBoost + Rules active' : 'Running Rules-Only fallback'}
+          title="View model evaluation results (ml/artifacts/eval_report.json)"
         >
           <Cpu className="w-3 h-3" />
           {snapshot?.ml_model_loaded ? 'ML + Rules' : 'Rules Only'}
-        </span>
+        </button>
 
         <span
           className={`w-2 h-2 rounded-full ${connected ? 'bg-emerald-400' : 'bg-rose-500'}`}

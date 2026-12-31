@@ -139,6 +139,16 @@ export function NetworkGraph({ snapshot, previewOption }: NetworkGraphProps) {
           },
         },
         {
+          selector: 'node[isolated = "true"]',
+          style: {
+            'background-color': '#e2e8f0',
+            'border-color': '#475569',
+            'border-style': 'dashed',
+            'border-width': 3.5,
+            color: '#334155',
+          },
+        },
+        {
           selector: 'edge[kind = "base"]',
           style: {
             width: 1.2,
@@ -226,11 +236,35 @@ export function NetworkGraph({ snapshot, previewOption }: NetworkGraphProps) {
         {
           selector: 'edge[blocked = "true"]',
           style: {
-            width: 1.5,
-            'line-style': 'dotted',
-            'line-color': '#d4d4d4',
+            width: 2.2,
+            'line-style': 'dashed',
+            'line-dash-pattern': [4, 4],
+            'line-color': '#64748b',
             'target-arrow-shape': 'none',
-            opacity: 0.35,
+            opacity: 0.8,
+            label: 'data(label)',
+            color: '#475569',
+            'font-size': 10,
+            'font-weight': 600,
+            'text-background-color': '#fafafa',
+            'text-background-opacity': 0.94,
+            'text-background-padding': '2px',
+            'z-index': 6,
+          },
+        },
+        {
+          selector: 'edge[kind = "observed_attack"][blocked = "true"]',
+          style: {
+            width: 2.5,
+            'line-style': 'dashed',
+            'line-dash-pattern': [5, 4],
+            'line-color': '#64748b',
+            'target-arrow-color': '#64748b',
+            'target-arrow-shape': 'none',
+            color: '#475569',
+            'text-border-color': '#64748b',
+            opacity: 0.85,
+            'z-index': 8,
           },
         },
       ],
@@ -272,21 +306,46 @@ export function NetworkGraph({ snapshot, previewOption }: NetworkGraphProps) {
     const elements: cytoscape.ElementDefinition[] = [];
 
     for (const h of snapshot.hosts) {
+      const isIsolated = isolated.has(h.id);
+      const tags: string[] = [];
+      if (compSet.has(h.id)) tags.push('[!]');
+      if (isIsolated) tags.push('[isolated]');
+      if (h.role === 'crown_jewel') tags.push('★');
       elements.push({
         group: 'nodes',
         data: {
           id: h.id,
-          label: `${h.id}${compSet.has(h.id) ? ' [!]' : h.role === 'crown_jewel' ? ' ★' : ''}`,
+          label: `${h.id}${tags.length > 0 ? ' ' + tags.join(' ') : ''}`,
           role: h.role,
           compromised: compSet.has(h.id) ? 'true' : 'false',
+          isolated: isIsolated ? 'true' : 'false',
         },
         position: FIXED_POSITIONS[h.id] ?? { x: 400, y: 240 },
       });
     }
 
     for (const e of [...obsEdges, ...predVisible]) {
-      overlayKeys.add(`${e.src}->${e.dst}`);
-      const isCutPreview = edgeMatchesOption(e.src, e.dst, e.port, e.requires_account, previewOption);
+      const k = `${e.src}->${e.dst}`;
+      overlayKeys.add(k);
+      const isBlocked =
+        isolated.has(e.src) ||
+        isolated.has(e.dst) ||
+        blockedEdges.has(k) ||
+        Boolean(e.requires_account && lockedAccounts.has(e.requires_account));
+      const isCutPreview =
+        !isBlocked && edgeMatchesOption(e.src, e.dst, e.port, e.requires_account, previewOption);
+      const edgeLabel =
+        e.kind === 'observed_attack'
+          ? e.mitre_id
+            ? isBlocked
+              ? `${e.mitre_id} (blocked)`
+              : e.mitre_id
+            : isBlocked
+              ? 'blocked'
+              : ''
+          : isBlocked
+            ? 'blocked'
+            : '';
       elements.push({
         group: 'edges',
         data: {
@@ -294,8 +353,8 @@ export function NetworkGraph({ snapshot, previewOption }: NetworkGraphProps) {
           source: e.src,
           target: e.dst,
           kind: e.kind,
-          label: e.kind === 'observed_attack' && e.mitre_id ? e.mitre_id : '',
-          blocked: 'false',
+          label: edgeLabel,
+          blocked: isBlocked ? 'true' : 'false',
           preview_cut: isCutPreview ? 'true' : 'false',
         },
       });
@@ -318,7 +377,7 @@ export function NetworkGraph({ snapshot, previewOption }: NetworkGraphProps) {
           source: be.src,
           target: be.dst,
           kind: 'base',
-          label: '',
+          label: isBlocked ? 'blocked' : '',
           blocked: isBlocked ? 'true' : 'false',
           preview_cut: isCutPreview ? 'true' : 'false',
         },
@@ -392,6 +451,14 @@ export function NetworkGraph({ snapshot, previewOption }: NetworkGraphProps) {
         <div className="flex items-center gap-2">
           <span className="inline-block w-6 h-0 border-t-[3px] border-dashed border-cyan-500" />
           <span>Would be cut</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="inline-block w-6 h-0 border-t-2 border-dashed border-slate-500" />
+          <span>Blocked link</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="inline-block w-3.5 h-3.5 rounded-sm bg-slate-200 border-2 border-dashed border-slate-600" />
+          <span>Isolated host</span>
         </div>
       </div>
 

@@ -21,6 +21,9 @@ const MITRE_PLAIN_NAMES: Record<string, string> = {
   T1498: 'Denial of Service',
 };
 
+const formatDataOrigin = (origin: Alert['data_origin']) =>
+  origin === 'dataset_heldout' ? 'Held-out dataset replay' : 'Simulated lab event';
+
 function AlertRow({
   alert,
   onDismiss,
@@ -79,12 +82,12 @@ function AlertRow({
                 </span>
               )}
               <span className="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300">
-                {alert.data_origin}
+                {formatDataOrigin(alert.data_origin)}
               </span>
               <span className="text-[10px] text-slate-400 font-mono">
                 {alert.confidence !== null
                   ? `model score for this flow: ${Math.round(alert.confidence * 100)}%`
-                  : 'evidence-only'}
+                  : 'rule-based (no model score)'}
               </span>
             </div>
           </div>
@@ -155,7 +158,7 @@ export function IncidentTimeline({
             What happened
           </h2>
           <p className="text-[11px] text-slate-400">
-            {stages.length} linked steps, {standaloneAlerts.length} unrelated alerts
+            {stages.length} linked {stages.length === 1 ? 'step' : 'steps'}, {standaloneAlerts.length} unrelated {standaloneAlerts.length === 1 ? 'alert' : 'alerts'}
           </p>
         </div>
         <button
@@ -176,20 +179,28 @@ export function IncidentTimeline({
           </div>
         )}
 
-        {/* Grouped summary by (src_host, detector) keeping raw alerts accessible */}
+        {/* Alert-to-step breakdown keeping raw (src_host, detector) groups accessible */}
         {grouped.length > 0 && (
           <section className="rounded-lg border border-slate-800 bg-slate-900/50 p-2 space-y-1.5">
-            <div className="flex items-center justify-between text-[10px]">
-              <span className="font-bold uppercase tracking-wider text-slate-400">
-                Grouped: {grouped.length} group(s) from {snapshot?.alerts.length ?? 0} alert(s)
+            <div className="flex items-center justify-between text-[10px] gap-2">
+              <span className="font-semibold text-slate-400">
+                {snapshot?.alerts.length ?? 0}{' '}
+                {(snapshot?.alerts.length ?? 0) === 1 ? 'alert' : 'alerts'} → {stages.length} linked{' '}
+                {stages.length === 1 ? 'step' : 'steps'}, {standaloneAlerts.length} unrelated
+                {dismissedAlerts.length > 0 ? `, ${dismissedAlerts.length} dismissed` : ''}
               </span>
               <button
                 onClick={() => setShowRawGroups((v) => !v)}
-                className="text-cyan-300 hover:text-cyan-200 underline"
+                className="text-cyan-300 hover:text-cyan-200 underline shrink-0"
               >
                 {showRawGroups ? 'Hide' : 'Details'}
               </button>
             </div>
+            {showRawGroups && (
+              <div className="text-[10px] text-slate-400 border-t border-slate-800/80 pt-1">
+                {grouped.length} detector {grouped.length === 1 ? 'group' : 'groups'} (by host &amp; detector); matching ML + rule alerts merge into one step.
+              </div>
+            )}
             {showRawGroups &&
               grouped.map((g) => (
                 <div

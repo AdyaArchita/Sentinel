@@ -33,9 +33,11 @@ export function ContainmentDrawer({
 
   const inc = snapshot?.incident;
   const options = inc?.containment_options ?? [];
-  const topOptions = options.slice(0, 3);
-  const extraOptions = options.slice(3);
-  const visibleOptions = showMore ? options : topOptions;
+  const appliedOptions = options.filter((o) => o.applied);
+  const candidateOptions = options.filter((o) => !o.applied);
+  const topCandidates = candidateOptions.slice(0, 3);
+  const extraCandidates = candidateOptions.slice(3);
+  const visibleCandidates = showMore ? candidateOptions : topCandidates;
 
   const openApproveDialog = (opt: ContainmentOption) => {
     const running = snapshot?.replay_status === 'running';
@@ -105,13 +107,13 @@ export function ContainmentDrawer({
                 </button>
               </>
             )}
-            {extraOptions.length > 0 && (
+            {extraCandidates.length > 0 && (
               <button
                 onClick={() => setShowMore((v) => !v)}
                 className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-200 text-[11px] font-medium transition"
               >
                 {showMore ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
-                {showMore ? 'Top 3 only' : `More options (${extraOptions.length})`}
+                {showMore ? 'Top 3 only' : `More options (${extraCandidates.length})`}
               </button>
             )}
           </div>
@@ -143,18 +145,78 @@ export function ContainmentDrawer({
                 </tr>
               </thead>
               <tbody>
-                {visibleOptions.map((opt) => {
-                  const recOpt = options.find((o) => o.recommended);
+                {appliedOptions.length > 0 && inc && (() => {
+                  const combined = appliedOptions[0];
+                  const combinedAllGoalsMet =
+                    combined.protects_db && combined.stops_exfiltration && combined.cuts_inbound;
+                  return (
+                    <tr key="applied-plan-combined" className="border-b border-slate-700 align-top bg-emerald-950">
+                      <td className="py-2 px-2 break-words">
+                        <div className="font-semibold text-xs xl:text-sm flex flex-wrap items-center gap-1.5">
+                          <span>
+                            Applied plan ({appliedOptions.length}{' '}
+                            {appliedOptions.length === 1 ? 'action' : 'actions'})
+                          </span>
+                          {combinedAllGoalsMet && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-900/70 text-emerald-200 border border-emerald-600/50">
+                              Containment goals met
+                            </span>
+                          )}
+                        </div>
+                        <ul className="mt-1 space-y-0.5 text-[11px] text-slate-300 list-disc pl-4">
+                          {appliedOptions.map((ao) => (
+                            <li key={ao.option_id}>{ao.label}</li>
+                          ))}
+                        </ul>
+                        {combinedAllGoalsMet && combined.reachable_host_ids.length > 0 && (
+                          <div className="text-[11px] text-slate-300 mt-1">
+                            Still reachable: {combined.reachable_host_ids.join(', ')}
+                          </div>
+                        )}
+                        <div className="text-[11px] text-slate-400 mt-0.5">
+                          Combined result across all applied actions.
+                        </div>
+                      </td>
+                      {[
+                        [combined.protects_db, 'Protected', 'Reachable'],
+                        [combined.stops_exfiltration, 'Exfiltration path: Blocked', 'Exfiltration path: Open'],
+                        [combined.cuts_inbound, 'Closed', 'Open'],
+                      ].map(([ok, yes, no], i) => (
+                        <td
+                          key={i}
+                          className={`py-2 pr-2 break-words ${ok ? 'text-emerald-300' : 'text-rose-300 font-semibold'}`}
+                        >
+                          {ok ? yes : no}
+                        </td>
+                      ))}
+                      <td className="py-2 pr-2 whitespace-nowrap">
+                        {combined.assets_still_reachable} of {combined.total_assets}
+                      </td>
+                      <td className="py-2 pr-2 whitespace-nowrap text-slate-400" title="Shown on the combined plan only; individual applied actions are non-additive">
+                        —
+                      </td>
+                      <td className="py-2 pr-2 whitespace-nowrap text-slate-400" title="Shown on the combined plan only; individual applied actions are non-additive">
+                        —
+                      </td>
+                      <td className="py-2 pr-1 text-right whitespace-nowrap">
+                        <span className="inline-block px-2.5 py-1 border border-slate-500/60 font-medium text-emerald-300 text-[11px]">
+                          Applied
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })()}
+                {visibleCandidates.map((opt) => {
+                  const recOpt = candidateOptions.find((o) => o.recommended);
                   const allGoalsMet = opt.protects_db && opt.stops_exfiltration && opt.cuts_inbound;
                   const isHigherExpAlt =
                     !opt.recommended &&
-                    !opt.applied &&
                     opt.recommendation_reason.startsWith('Higher exposure cut');
                   return (
                   <tr key={opt.option_id}
                     onMouseEnter={() => onHoverOption(opt)} onMouseLeave={() => onHoverOption(null)}
                     onFocus={() => onHoverOption(opt)} onBlur={() => onHoverOption(null)}
-                    className={`border-b border-slate-800 align-top ${opt.recommended || opt.applied ? 'bg-emerald-950' : 'hover:bg-slate-900'}`}>
+                    className={`border-b border-slate-800 align-top ${opt.recommended ? 'bg-emerald-950' : 'hover:bg-slate-900'}`}>
                     <td className="py-2 px-2 break-words">
                       <div className="font-semibold text-xs xl:text-sm flex flex-wrap items-center gap-1.5">
                         <span>{opt.label}</span>
@@ -165,13 +227,11 @@ export function ContainmentDrawer({
                         )}
                       </div>
                       <div className="text-slate-400">
-                        {opt.applied
-                          ? 'Applied. '
-                          : opt.recommended
-                            ? 'Recommended. '
-                            : isHigherExpAlt
-                              ? 'Higher exposure cut alternative. '
-                              : ''}
+                        {opt.recommended
+                          ? 'Recommended. '
+                          : isHigherExpAlt
+                            ? 'Higher exposure cut alternative. '
+                            : ''}
                         Breaks: {opt.broken_services.map((x) => x.service).join(', ') || 'nothing'}
                       </div>
                       {allGoalsMet && opt.reachable_host_ids.length > 0 && (
@@ -183,9 +243,9 @@ export function ContainmentDrawer({
                         <div className="text-[11px] text-amber-200/90 mt-1 border-l-2 border-amber-500/60 pl-2">
                           Disruption: Recommended <strong>{recOpt.disruption_score.toFixed(1)}</strong> vs Isolate-All {opt.disruption_score.toFixed(1)}
                           {' · '}Exposure cut: Recommended <strong>{recOpt.risk_removed_pct.toFixed(0)}%</strong> vs Isolate-All {opt.risk_removed_pct.toFixed(0)}%
-                          {recOpt.risk_removed_pct < opt.risk_removed_pct ? ' (Recommended is worse)' : ''}
+                          {recOpt.risk_removed_pct < opt.risk_removed_pct ? ' (more exposed than alternative)' : ''}
                           {' · '}Reach: Recommended <strong>{recOpt.assets_still_reachable}/{recOpt.total_assets}</strong> vs Isolate-All {opt.assets_still_reachable}/{opt.total_assets}
-                          {recOpt.assets_still_reachable > opt.assets_still_reachable ? ' (Recommended is worse)' : ''}
+                          {recOpt.assets_still_reachable > opt.assets_still_reachable ? ' (more hosts reachable than alternative)' : ''}
                         </div>
                       )}
                       {opt.recommendation_reason && (
@@ -201,9 +261,9 @@ export function ContainmentDrawer({
                     <td className="py-2 pr-2 whitespace-nowrap">{opt.risk_removed_pct.toFixed(0)}%</td>
                     <td className="py-2 pr-2 whitespace-nowrap">{opt.disruption_score.toFixed(1)}</td>
                     <td className="py-2 pr-1 text-right whitespace-nowrap">
-                      <button disabled={opt.applied} onClick={() => openApproveDialog(opt)}
-                        className={`px-2.5 py-1 border border-slate-100 font-medium disabled:opacity-40 ${opt.recommended ? 'bg-slate-100 text-white' : ''}`}>
-                        {opt.applied ? 'Applied' : 'Approve'}
+                      <button onClick={() => openApproveDialog(opt)}
+                        className={`px-2.5 py-1 border border-slate-100 font-medium ${opt.recommended ? 'bg-slate-100 text-white' : ''}`}>
+                        Approve
                       </button>
                     </td>
                   </tr>
