@@ -8,7 +8,9 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse
+from pathlib import Path
+from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 
 from .config import ENABLE_ML, EVAL_REPORT_PATH, REPLAY_SPEED, REPLAY_TICK_SEC
 from .db import Database
@@ -289,3 +291,18 @@ async def ws_replay(ws: WebSocket) -> None:
         state.clients.discard(ws)
     except Exception:
         state.clients.discard(ws)
+
+
+# Serve built React frontend (production / Render single-service deploy) when frontend/dist exists.
+_FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+if _FRONTEND_DIST.is_dir():
+    _assets_dir = _FRONTEND_DIST / "assets"
+    if _assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(_assets_dir)), name="assets")
+
+    @app.get("/{full_path:path}")
+    def serve_spa(full_path: str) -> FileResponse:
+        candidate = (_FRONTEND_DIST / full_path).resolve()
+        if full_path and candidate.is_file() and candidate.is_relative_to(_FRONTEND_DIST.resolve()):
+            return FileResponse(candidate)
+        return FileResponse(_FRONTEND_DIST / "index.html")
