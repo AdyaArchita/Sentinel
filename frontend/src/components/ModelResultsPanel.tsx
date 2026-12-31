@@ -162,14 +162,20 @@ export function ModelResultsPanel({ onClose }: ModelResultsPanelProps) {
                 </div>
               </div>
 
-              {report.known_misses.length > 0 && (
-                <div className="rounded-lg border border-amber-500/40 bg-amber-950/30 p-2.5 text-[11px] text-amber-200">
-                  <strong>Known misses (low recall):</strong>{' '}
-                  {report.known_misses
-                    .map((m) => `${m.class} (recall ${m.recall.toFixed(4)}, support ${m.support})`)
-                    .join(' · ')}
-                </div>
-              )}
+              {(() => {
+                const knownMisses = report.per_class.filter(
+                  (c) => c.class !== 'BENIGN' && c.recall < 0.55,
+                );
+                if (knownMisses.length === 0) return null;
+                return (
+                  <div className="rounded-lg border border-amber-500/40 bg-amber-950/30 p-2.5 text-[11px] text-amber-200">
+                    <strong>Known misses (recall &lt; 55%):</strong>{' '}
+                    {knownMisses
+                      .map((m) => `${m.class} (recall ${m.recall.toFixed(4)}, support ${m.support})`)
+                      .join(' · ')}
+                  </div>
+                );
+              })()}
 
               <div>
                 <h3 className="text-[11px] font-bold text-slate-300 mb-1.5">

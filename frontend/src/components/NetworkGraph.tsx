@@ -207,6 +207,13 @@ export function NetworkGraph({ snapshot, previewOption }: NetworkGraphProps) {
           },
         },
         {
+          selector: 'edge[source = "ws-05"][target = "file-srv"]',
+          style: {
+            'text-margin-y': -22,
+            'text-margin-x': -22,
+          },
+        },
+        {
           selector: 'edge[kind = "possible_next_step"]',
           style: {
             width: 2.2,

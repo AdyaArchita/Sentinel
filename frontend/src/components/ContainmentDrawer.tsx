@@ -170,7 +170,7 @@ export function ContainmentDrawer({
                         </ul>
                         {combinedAllGoalsMet && combined.reachable_host_ids.length > 0 && (
                           <div className="text-[11px] text-slate-300 mt-1">
-                            Still reachable: {combined.reachable_host_ids.join(', ')}
+                            Compromised or still reachable: {combined.reachable_host_ids.join(', ')}
                           </div>
                         )}
                         <div className="text-[11px] text-slate-400 mt-0.5">
@@ -236,7 +236,7 @@ export function ContainmentDrawer({
                       </div>
                       {allGoalsMet && opt.reachable_host_ids.length > 0 && (
                         <div className="text-[11px] text-slate-300 mt-0.5">
-                          Still reachable: {opt.reachable_host_ids.join(', ')}
+                          Compromised or still reachable: {opt.reachable_host_ids.join(', ')}
                         </div>
                       )}
                       {isHigherExpAlt && recOpt && (
