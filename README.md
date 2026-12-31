@@ -2,6 +2,8 @@
 
 Dunesday Hackathon · **Track 1: Project Doomsday (Cybersecurity)**
 
+**Live Demo:** [https://sentinel-csyi.onrender.com/](https://sentinel-csyi.onrender.com/)
+
 Sentinel helps a college lab or small organization turn scattered alerts into **one ordered incident**, see **how far the attacker can get**, and compare containment options by **reachable asset value reduced AND work disrupted** — with evidence behind every step.
 
 > **Why Sentinel is different:** Blast-radius graphs and device isolation already exist. Sentinel's pitch is the **side-by-side cost/risk comparison** computed live from the network topology, verifying reachability from **every** compromised host (including multi-hop pivots and 1-, 2-, and 3-action combinations, plus an extended search up to 6 actions to surface lower-disruption alternatives).
